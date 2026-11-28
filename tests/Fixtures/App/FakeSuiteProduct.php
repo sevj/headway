@@ -36,7 +36,7 @@ final class FakeSuiteProduct implements ProductInterface
         return '<svg class="fake-mark" viewBox="0 0 16 16"><rect width="16" height="16"></rect></svg>';
     }
 
-    public function summary(): ?string
+    public function tagline(): ?string
     {
         return null;
     }
