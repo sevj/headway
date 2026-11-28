@@ -8,6 +8,19 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+### Added
+- With switchyard-kit 0.3, Headway feeds the suite pages: its health checks on the suite's health page
+  and in "needs attention", its card on the home page (runs, failures and missed runs of the last
+  24 hours, and the next runs), its failed, missed, too long and hand-started runs in the suite's
+  activity, and its jobs in the suite search (Ctrl K), by name, command, service or target. With the
+  kit 0.2, nothing changes.
+
+### Fixed
+- Intervals written in minutes, hours or days ("every 2 minutes") were shown in English in every
+  language; they now read in the reader's language like cron schedules.
+
 ## [0.1.2] - 2026-11-28
 
 ### Fixed

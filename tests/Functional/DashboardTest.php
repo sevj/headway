@@ -99,6 +99,23 @@ final class DashboardTest extends WebTestCase
         self::assertNull($resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('fluxx', 'run', $id)));
     }
 
+    public function testTheSuiteHomeShowsHeadwaysCardHealthAndActivity(): void
+    {
+        if (!interface_exists(\Switchyard\Kit\Health\HealthCheckProviderInterface::class)) {
+            self::markTestSkipped('The suite pages come with switchyard-kit 0.3.');
+        }
+        $failed = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $this->storage->finish($failed, Outcome::failure(new \RuntimeException('boom')));
+
+        $home = $this->page('/switchyard');
+        self::assertStringContainsString('Failed · 24h', $home);
+        self::assertStringContainsString('app:import --source=erp failed', $home);
+        self::assertStringContainsString('scheduler worker', $home, 'the critical check needs attention');
+
+        $this->browser->request('GET', '/switchyard/search?q=import');
+        self::assertStringContainsString('app:import --source=erp', (string) $this->browser->getResponse()->getContent());
+    }
+
     public function testTheScreensAreInFrench(): void
     {
         $this->browser->request('GET', '/switchyard/headway/jobs', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
