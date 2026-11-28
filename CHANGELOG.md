@@ -8,6 +8,8 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
 ### Changed
 - Requires switchyard-kit 1.0 and switchyard-ui 1.0, the suite's first stable versions, and accepts
   sevj/switchyard-contracts 1.0. The asset route comes from switchyard-ui's route type instead of a copy.
