@@ -9,5 +9,27 @@ of `README.md` for the definition of the public API.
 ## [Unreleased]
 
 ### Added
-- The `HeadwayBundle`, with the `headway.transport` (the Messenger transport that receives the jobs,
-  `headway_jobs` by default) and `headway.timezone` configuration keys. It does nothing else yet.
+- Headway takes over the application's Symfony schedules (`#[AsCronTask]`, `#[AsPeriodicTask]`,
+  `#[AsSchedule]` providers) without any change to them: the scheduler worker sends each due run as
+  a `RunJob` message to the `headway_jobs` transport (or the transports the task named), and the job
+  worker runs it. `headway.host_schedules` limits which schedules are taken over.
+- Every run is recorded in the `headway_execution` table: scheduled time, start, end, duration,
+  worker, exit code, the last lines of output (`headway.output_lines`), the error, and the trigger
+  (schedule, manual, catch-up).
+- Policies per job, with defaults under `headway.defaults` and overrides under `headway.jobs`:
+  overlapping runs (`skip`, `wait`, `allow`), runs missed while the scheduler worker was down
+  (`skip`, `run_once`, `run_all`), and a maximum duration past which a run is flagged too long.
+- Detection of runs that no job worker picked up within `headway.missed_run_grace`, and of runs past
+  their maximum duration, by Headway's own schedule (`scheduler_headway`), which also prunes old
+  executions (`headway.retention`).
+- Health checks for the scheduler worker's heartbeat, runs stuck in the job transport, recent
+  failures and misses, and long pauses.
+- Commands: `headway:setup`, `headway:list`, `headway:run`, `headway:pause`, `headway:resume`,
+  `headway:next`, `headway:health`, `headway:detect`, `headway:prune`.
+
+### Upgrade notes
+- Create the tables with `bin/console headway:setup`, or put the output of
+  `headway:setup --dump-sql` in a migration.
+- Declare the `headway_jobs` transport and run a worker on it, and read `scheduler_headway` with the
+  scheduler worker: `messenger:consume scheduler_default scheduler_headway`.
+- Symfony's scheduler events now fire for `RunJob` messages, in both workers (see the README).

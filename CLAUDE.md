@@ -34,6 +34,18 @@ To see a page, drive headless Edge over CDP as `../tollbooth/scripts/browse.ts` 
 ## Architecture
 
 - `HeadwayBundle` extends `AbstractBundle`; configuration under `headway:`.
+- Modules under `src/`, boundaries enforced by `deptrac.yaml`:
+
+  | Module | Role |
+  | --- | --- |
+  | `Job` | Job descriptions, stable ids (`JobDescriber`), policies, the catalogue of the schedules as declared |
+  | `Execution` | Execution records, statuses, storage (`Doctrine\DoctrineStorage`, DBAL only), detection of missed and too-long runs |
+  | `Runtime` | `RunJob` and its handler: overlap lock, running the task's messages, recording the outcome |
+  | `Schedule` | Taking over the Symfony schedules (`DecorateSchedulesPass`, `HostScheduleDecorator`), the `Planner` that runs in the scheduler worker, Headway's own schedule, the heartbeat |
+  | `Health` | Health checks |
+  | `Command` | Console commands |
+- Times are stored as UTC strings (`Y-m-d H:i:s`), portable across PostgreSQL, MySQL and SQLite.
+- Symfony 8.2 moved the Scheduler into its own `SchedulerBundle` (pass at priority 8) and unwraps `RedispatchMessage` into a `TransportNamesStamp` in the transport; `DecorateSchedulesPass` runs at -16 so it comes after it in both 7.4 and 8.x. Tests run on both (`--prefer-lowest` gives 7.4.0).
 - The scheduler worker only decides what is due: it sends a `RunJob` message, wrapped in Messenger's `RedispatchMessage`, to the job transport (`headway_jobs`). The job worker runs the work and records the execution. A message yielded by a schedule is handled inside the scheduler worker unless it is redispatched, since it carries a `ReceivedStamp` and Messenger routing does not apply.
 - Host schedules are read by decorating their providers: the host's `#[AsCronTask]` and schedule providers are not changed.
 - Heavy dependencies stay optional where the design allows it; adapters are registered only when their library is installed.
