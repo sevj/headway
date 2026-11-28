@@ -10,8 +10,8 @@ It is the scheduler of the [Switchyard](https://github.com/sevj/switchyard) suit
 
 Requires PHP 8.4, Symfony 7.4 or 8.x, and a database reachable through Doctrine DBAL.
 
-**Status: in development.** The application's schedules, the products' maintenance tasks, jobs on
-schedulable targets, and the back office screens work. Not released yet. The design is in
+**Status: 0.1.** The application's schedules, the products' maintenance tasks, jobs on schedulable
+targets and the back office screens. Expect changes before 1.0 (see *Versioning*). The design is in
 [docs/design/headway.md](https://github.com/sevj/switchyard/blob/main/docs/design/headway.md) of the
 Switchyard repository.
 

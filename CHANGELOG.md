@@ -8,6 +8,8 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
 ### Added
 - Headway takes over the application's Symfony schedules (`#[AsCronTask]`, `#[AsPeriodicTask]`,
   `#[AsSchedule]` providers) without any change to them: the scheduler worker sends each due run as
