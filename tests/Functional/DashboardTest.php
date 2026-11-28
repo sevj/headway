@@ -50,6 +50,7 @@ final class DashboardTest extends WebTestCase
         $this->storage->saveTargetJob(new TargetJob('sync_2min', 'fake.workflow.sync', '2 minutes', ['channel' => 'shopify'], new Policies(), null, 'admin@demo.test'));
 
         $jobs = $this->page('/switchyard/headway/jobs');
+        self::assertMatchesRegularExpression('#<link rel="icon" type="image/svg\+xml" href="[^"]*/headway/favicon\.svg\?v=#', $jobs);
         self::assertStringContainsString('app:import --source=erp', $jobs);
         self::assertStringContainsString('sync_2min', $jobs);
         self::assertStringContainsString('every minute', $jobs, 'an interval in words');

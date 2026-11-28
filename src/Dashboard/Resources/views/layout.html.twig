@@ -1,5 +1,7 @@
 {% extends '@SwitchyardKit/shell.html.twig' %}
 {% trans_default_domain 'headway' %}
+{% block head %}<link rel="icon" type="image/svg+xml" href="{{ sy_asset('headway', 'favicon.svg') }}">
+{% endblock %}
 {% block stylesheets %}<link rel="stylesheet" href="{{ sy_asset('headway', 'headway.css') }}">
 <script type="module" src="{{ sy_asset('headway', 'headway.js') }}"></script>
 {% endblock %}
