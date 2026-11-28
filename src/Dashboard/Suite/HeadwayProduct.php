@@ -41,7 +41,7 @@ final readonly class HeadwayProduct implements ProductInterface
         return self::MARK;
     }
 
-    public function summary(): ?string
+    public function tagline(): ?string
     {
         return null;
     }
