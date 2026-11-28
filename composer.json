@@ -6,6 +6,9 @@
     "keywords": ["symfony", "bundle", "scheduler", "cron", "jobs", "monitoring"],
     "require": {
         "php": "^8.4",
+        "doctrine/dbal": "^4.2",
+        "dragonmantank/cron-expression": "^3.4",
+        "symfony/clock": "^7.4 || ^8.0",
         "symfony/config": "^7.4 || ^8.0",
         "symfony/console": "^7.4 || ^8.0",
         "symfony/dependency-injection": "^7.4 || ^8.0",
@@ -13,7 +16,8 @@
         "symfony/http-kernel": "^7.4 || ^8.0",
         "symfony/lock": "^7.4 || ^8.0",
         "symfony/messenger": "^7.4 || ^8.0",
-        "symfony/scheduler": "^7.4 || ^8.0"
+        "symfony/scheduler": "^7.4 || ^8.0",
+        "symfony/uid": "^7.4 || ^8.0"
     },
     "autoload": {
         "psr-4": {

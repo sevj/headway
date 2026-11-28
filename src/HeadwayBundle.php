@@ -4,38 +4,228 @@ declare(strict_types=1);
 
 namespace Headway;
 
+use Headway\Command\DetectCommand;
+use Headway\Command\HealthCommand;
+use Headway\Command\ListCommand;
+use Headway\Command\NextCommand;
+use Headway\Command\PauseCommand;
+use Headway\Command\PruneCommand;
+use Headway\Command\ResumeCommand;
+use Headway\Command\RunCommand;
+use Headway\Command\SetupCommand;
+use Headway\Execution\Detector;
+use Headway\Execution\Doctrine\DoctrineStorage;
+use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobStateStoreInterface;
+use Headway\Health\HealthChecks;
+use Headway\Job\JobCatalog;
+use Headway\Job\JobDescriber;
+use Headway\Job\MissedRunPolicy;
+use Headway\Job\OverlapPolicy;
+use Headway\Job\Policies;
+use Headway\Job\PolicyResolver;
+use Headway\Runtime\MessageRunner;
+use Headway\Runtime\RunJob;
+use Headway\Runtime\RunJobHandler;
+use Headway\Schedule\DecorateSchedulesPass;
+use Headway\Schedule\HeadwaySchedule;
+use Headway\Schedule\HeartbeatListener;
+use Headway\Schedule\Planner;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
+use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+
+/**
+ * @phpstan-type PolicyConfig array{overlap: ?string, missed: ?string, max_duration: ?int}
+ * @phpstan-type HeadwayConfig array{
+ *     transport: string,
+ *     connection: string,
+ *     table_prefix: string,
+ *     host_schedules: list<string>,
+ *     state_pool: string,
+ *     lock_factory: ?string,
+ *     missed_run_grace: int,
+ *     output_lines: int,
+ *     retention: array{executions: int, failures: int},
+ *     defaults: array{overlap: string, missed: string, max_duration: ?int},
+ *     jobs: array<string, PolicyConfig>,
+ * }
+ */
 final class HeadwayBundle extends AbstractBundle
 {
+    public const string PRODUCT_SCHEDULE = 'headway';
+
     protected string $extensionAlias = 'headway';
+
+    public function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new DecorateSchedulesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -16);
+    }
 
     public function configure(DefinitionConfigurator $definition): void
     {
+        $overlaps = array_map(static fn (OverlapPolicy $policy): string => $policy->value, OverlapPolicy::cases());
+        $missed = array_map(static fn (MissedRunPolicy $policy): string => $policy->value, MissedRunPolicy::cases());
+
         $definition->rootNode()
             ->children()
                 ->scalarNode('transport')
-                    ->info('Messenger transport the scheduler worker sends RunJob messages to.')
+                    ->info('Messenger transport the scheduler worker sends the jobs to. A task that names its own transports keeps them.')
                     ->defaultValue('headway_jobs')
                     ->cannotBeEmpty()
                 ->end()
-                ->scalarNode('timezone')
-                    ->info('Default timezone of the jobs that declare none; the host default when null.')
-                    ->defaultNull()
+                ->scalarNode('connection')
+                    ->info('Doctrine DBAL connection name ("default"…) or service id that holds the Headway tables.')
+                    ->defaultValue('default')
+                    ->cannotBeEmpty()
+                ->end()
+                ->scalarNode('table_prefix')->defaultValue('headway_')->end()
+                ->arrayNode('host_schedules')
+                    ->info('Symfony schedules Headway takes over, by name. Empty takes every schedule.')
+                    ->scalarPrototype()->end()
+                    ->defaultValue([])
+                ->end()
+                ->scalarNode('state_pool')
+                    ->info('Cache pool that keeps where each schedule stopped, so a restarted worker sees the runs it missed. Share it between servers.')
+                    ->defaultValue('cache.app')
+                ->end()
+                ->scalarNode('lock_factory')
+                    ->info('Lock factory service that keeps one scheduler worker at a time and prevents overlapping runs. Null turns locking off.')
+                    ->defaultValue('lock.factory')
+                ->end()
+                ->integerNode('missed_run_grace')
+                    ->info('Seconds after which a run that did not start counts as missed.')
+                    ->defaultValue(120)
+                    ->min(1)
+                ->end()
+                ->integerNode('output_lines')->defaultValue(50)->min(0)->end()
+                ->arrayNode('retention')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->integerNode('executions')->info('Days an execution is kept.')->defaultValue(30)->min(1)->end()
+                        ->integerNode('failures')->info('Days a failed or missed execution is kept.')->defaultValue(90)->min(1)->end()
+                    ->end()
+                ->end()
+                ->arrayNode('defaults')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->enumNode('overlap')->values($overlaps)->defaultValue(OverlapPolicy::Skip->value)->end()
+                        ->enumNode('missed')->values($missed)->defaultValue(MissedRunPolicy::RunOnce->value)->end()
+                        ->integerNode('max_duration')->info('Seconds; a run past it is flagged too long.')->defaultNull()->min(1)->end()
+                    ->end()
+                ->end()
+                ->arrayNode('jobs')
+                    ->info('Policies of single jobs, keyed by job id (see headway:list).')
+                    ->useAttributeAsKey('id')
+                    ->arrayPrototype()
+                        ->children()
+                            ->enumNode('overlap')->values($overlaps)->defaultNull()->end()
+                            ->enumNode('missed')->values($missed)->defaultNull()->end()
+                            ->integerNode('max_duration')->defaultNull()->min(1)->end()
+                        ->end()
+                    ->end()
                 ->end()
             ->end();
     }
 
     /**
-     * @param array{transport: string, timezone: ?string} $config
+     * @param HeadwayConfig $config
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $container->parameters()
             ->set('headway.transport', $config['transport'])
-            ->set('headway.timezone', $config['timezone'] ?? date_default_timezone_get());
+            ->set('headway.host_schedules', [] === $config['host_schedules'] ? 'all' : $config['host_schedules'])
+            ->set('headway.product_schedule', self::PRODUCT_SCHEDULE);
+
+        $connection = $config['connection'];
+        $services = $container->services();
+
+        $services->alias('headway.state_pool', $config['state_pool']);
+        if (null !== $config['lock_factory']) {
+            $services->alias('headway.lock_factory', $config['lock_factory']);
+        }
+
+        $services->set(JobDescriber::class)->args([self::PRODUCT_SCHEDULE]);
+        $services->set(PolicyResolver::class)->args([
+            inline_service(Policies::class)->args([
+                OverlapPolicy::from($config['defaults']['overlap']),
+                MissedRunPolicy::from($config['defaults']['missed']),
+                $config['defaults']['max_duration'],
+            ]),
+            array_map(static fn (array $policy): array => array_filter($policy, static fn (mixed $value): bool => null !== $value), $config['jobs']),
+        ]);
+
+        $services->set(DoctrineStorage::class)->args([
+            service(str_contains($connection, '.') ? $connection : 'doctrine.dbal.'.$connection.'_connection'),
+            service('clock'),
+            $config['table_prefix'],
+        ]);
+        $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
+        $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
+
+        $services->set(JobCatalog::class)->args([null, [], service(JobDescriber::class)]);
+
+        $services->set(Planner::class)->args([
+            service(ExecutionStoreInterface::class),
+            service(JobStateStoreInterface::class),
+            service(PolicyResolver::class),
+            service('clock'),
+            param('headway.transport'),
+            $config['missed_run_grace'],
+            service(RunJobHandler::class),
+        ]);
+
+        $services->set('headway.schedule_provider', HeadwaySchedule::class)
+            ->tag('scheduler.schedule_provider', ['name' => self::PRODUCT_SCHEDULE]);
+
+        $services->set(HeartbeatListener::class)
+            ->args([service(JobStateStoreInterface::class), service('clock'), []])
+            ->tag('kernel.event_listener', ['event' => WorkerRunningEvent::class]);
+
+        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), $config['output_lines']]);
+        $services->set(RunJobHandler::class)
+            ->args([
+                service(JobCatalog::class),
+                service(ExecutionStoreInterface::class),
+                service(JobStateStoreInterface::class),
+                service(PolicyResolver::class),
+                service(MessageRunner::class),
+                service('messenger.default_bus'),
+                service('headway.lock_factory')->nullOnInvalid(),
+                param('headway.transport'),
+            ])
+            ->tag('messenger.message_handler', ['handles' => RunJob::class]);
+
+        $services->set(Detector::class)->args([
+            service(ExecutionStoreInterface::class),
+            service(PolicyResolver::class),
+            service('clock'),
+            $config['missed_run_grace'],
+        ]);
+        $services->set(HealthChecks::class)->args([
+            service(JobCatalog::class),
+            service(ExecutionStoreInterface::class),
+            service(JobStateStoreInterface::class),
+            service('clock'),
+            $config['missed_run_grace'],
+        ]);
+
+        $services->set(SetupCommand::class)->args([service(DoctrineStorage::class)])->tag('console.command');
+        $services->set(ListCommand::class)->args([service(JobCatalog::class), service(ExecutionStoreInterface::class), service(JobStateStoreInterface::class), service('clock')])->tag('console.command');
+        $services->set(RunCommand::class)->args([service(JobCatalog::class), service(Planner::class), service('messenger.default_bus'), service('clock')])->tag('console.command');
+        $services->set(PauseCommand::class)->args([service(JobCatalog::class), service(JobStateStoreInterface::class)])->tag('console.command');
+        $services->set(ResumeCommand::class)->args([service(JobStateStoreInterface::class)])->tag('console.command');
+        $services->set(NextCommand::class)->args([service(JobCatalog::class), service('clock')])->tag('console.command');
+        $services->set(DetectCommand::class)->args([service(Detector::class)])->tag('console.command');
+        $services->set(PruneCommand::class)->args([service(ExecutionStoreInterface::class), service('clock'), $config['retention']['executions'], $config['retention']['failures']])->tag('console.command');
+        $services->set(HealthCommand::class)->args([service(HealthChecks::class)])->tag('console.command');
     }
 }

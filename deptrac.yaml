@@ -6,5 +6,35 @@ deptrac:
       collectors:
         - type: classLike
           value: ^Headway\\HeadwayBundle$
+    - name: Job
+      collectors:
+        - type: classLike
+          value: ^Headway\\Job\\.*
+    - name: Execution
+      collectors:
+        - type: classLike
+          value: ^Headway\\Execution\\.*
+    - name: Runtime
+      collectors:
+        - type: classLike
+          value: ^Headway\\Runtime\\.*
+    - name: Schedule
+      collectors:
+        - type: classLike
+          value: ^Headway\\Schedule\\.*
+    - name: Health
+      collectors:
+        - type: classLike
+          value: ^Headway\\Health\\.*
+    - name: Command
+      collectors:
+        - type: classLike
+          value: ^Headway\\Command\\.*
   ruleset:
-    Bundle: ~
+    Bundle: [Job, Execution, Runtime, Schedule, Health, Command]
+    Job: ~
+    Execution: [Job]
+    Runtime: [Job, Execution]
+    Schedule: [Job, Execution, Runtime]
+    Health: [Job, Execution]
+    Command: [Job, Execution, Schedule, Health]

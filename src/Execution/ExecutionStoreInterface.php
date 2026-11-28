@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Headway\Execution;
+
+interface ExecutionStoreInterface
+{
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    public function enqueue(string $jobId, string $schedule, Trigger $trigger, \DateTimeImmutable $scheduledAt, ?string $operator = null, array $parameters = []): string;
+
+    /**
+     * Turns a queued execution into a running one. Returns false when it is no longer queued.
+     */
+    public function start(string $executionId, string $worker): bool;
+
+    public function finish(string $executionId, Outcome $outcome): void;
+
+    public function skipOverlap(string $executionId, string $note): void;
+
+    public function cancel(string $executionId, string $note): void;
+
+    /**
+     * Records missed occurrences. Consecutive misses of a job are grouped into one execution.
+     */
+    public function recordMissed(string $jobId, string $schedule, \DateTimeImmutable $scheduledAt, ?\DateTimeImmutable $previousOccurrence, string $note): void;
+
+    public function get(string $executionId): ?Execution;
+
+    public function lastOf(string $jobId): ?Execution;
+
+    /**
+     * @return list<Execution>
+     */
+    public function recent(?string $jobId = null, int $limit = 50): array;
+
+    /**
+     * Queued executions that no worker started since $before.
+     *
+     * @return list<Execution>
+     */
+    public function queuedBefore(\DateTimeImmutable $before): array;
+
+    /**
+     * @return list<Execution>
+     */
+    public function running(): array;
+
+    public function markMissed(string $executionId, string $note): void;
+
+    public function markOverran(string $executionId): void;
+
+    /**
+     * @return array<string, int> count by status of the executions scheduled since $since
+     */
+    public function countByStatus(\DateTimeImmutable $since): array;
+
+    public function prune(\DateTimeImmutable $before, \DateTimeImmutable $failuresBefore): int;
+}

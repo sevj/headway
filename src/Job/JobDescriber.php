@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Headway\Job;
+
+use Symfony\Component\Console\Messenger\RunCommandMessage;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Message\RedispatchMessage;
+use Symfony\Component\Scheduler\Generator\MessageContext;
+use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
+use Symfony\Component\Scheduler\RecurringMessage;
+use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
+
+/**
+ * Gives a recurring message a job id that survives schedule changes: Symfony's own id hashes the trigger.
+ *
+ * @internal
+ */
+final readonly class JobDescriber
+{
+    public function __construct(
+        private string $productSchedule = 'headway',
+    ) {
+    }
+
+    public function describe(string $schedule, RecurringMessage $message): Job
+    {
+        $provider = $message->getProvider();
+        $source = $schedule === $this->productSchedule ? JobSource::Product : JobSource::Code;
+
+        if (!$provider instanceof StaticMessageProvider) {
+            $id = 'provider:'.$provider::class.':'.$provider->getId();
+
+            return new Job($id, $schedule, $source, $provider::class, $message->getTrigger());
+        }
+
+        $context = new MessageContext($schedule, $message->getId(), $message->getTrigger(), new \DateTimeImmutable());
+        $first = null;
+        foreach ($provider->getMessages($context) as $first) {
+            break;
+        }
+
+        $transports = [];
+        if ($first instanceof RedispatchMessage) {
+            $transports = array_values((array) $first->transportNames);
+            $first = $first->envelope;
+        }
+        if ($first instanceof Envelope) {
+            $first = $first->getMessage();
+        }
+
+        [$id, $label] = match (true) {
+            $first instanceof RunCommandMessage => ['command:'.$first->input, $first->input],
+            $first instanceof ServiceCallMessage => ['service:'.$first->getServiceId().'::'.$first->getMethod(), $first->getServiceId().'::'.$first->getMethod()],
+            default => ['message:'.get_debug_type($first).':'.$provider->getId(), get_debug_type($first)],
+        };
+
+        $inline = JobSource::Product === $source && $first instanceof RunCommandMessage && str_starts_with($first->input, 'headway:');
+
+        return new Job($id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline);
+    }
+}
