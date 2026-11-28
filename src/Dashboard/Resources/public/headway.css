@@ -1,10 +1,6 @@
 /* Headway's own blocks, appended to switchyard-ui's layer. Generic hw-* markup: a block a second
    product needs moves to switchyard-ui under an sy-* name. */
 @layer switchyard {
-  .sy-stat .v { font: 600 22px var(--sy-mono); margin-top: 6px }
-  .sy-stat .v small { font-size: 13px; color: var(--sy-muted); font-weight: 400 }
-  .sy-stat .v.bad { color: var(--sy-bad) }
-
   /* Run strip: the last runs, oldest first, one cell per run in its status tone. */
   .hw-strip { display: inline-flex; gap: 2px; align-items: center }
   .hw-strip i { width: 5px; height: 14px; background: var(--tone, var(--sy-line-strong)) }
