@@ -285,6 +285,10 @@ final class HeadwayBundle extends AbstractBundle
             service(JobStateStoreInterface::class),
             service('clock'),
             $config['missed_run_grace'],
+            90,
+            7,
+            service('headway.state_pool'),
+            service('headway.lock_factory')->nullOnInvalid(),
         ]);
 
         if (true === $builder->getParameter(self::DASHBOARD)) {

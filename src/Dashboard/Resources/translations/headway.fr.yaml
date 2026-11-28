@@ -222,6 +222,8 @@ health:
         failed: runs échoués
         missed: runs manqués
         paused: jobs en pause
+        state: état du planning
+        lock: verrou
     detail:
         worker_silent: '{1} Aucun worker scheduler ne lit %schedules% : tous ses jobs sont manqués. Lancez « %command% ».|]1,Inf[ Aucun worker scheduler ne lit %schedules% : tous leurs jobs sont manqués. Lancez « %command% ».'
         worker_ticking: 'Actif : %schedules%'
@@ -229,6 +231,16 @@ health:
         transport_stuck: '{1} 1 run a attendu un worker plus de %grace% s (%job%). Un worker lit-il le transport des jobs ?|]1,Inf[ %count% runs ont attendu un worker plus de %grace% s, le plus ancien pour %job%. Un worker lit-il le transport des jobs ?'
         failed: '{0} Aucun run échoué sur les dernières 24 h.|{1} 1 run échoué sur les dernières 24 h.|]1,Inf[ %count% runs échoués sur les dernières 24 h.'
         missed: '{0} Aucun run manqué sur les dernières 24 h.|{1} 1 run manqué sur les dernières 24 h.|]1,Inf[ %count% runs manqués sur les dernières 24 h.'
+        state_memory: 'L''état du planning est gardé en mémoire : un worker scheduler redémarré oublie où il s''était arrêté et ne voit jamais les runs manqués. Réglez headway.state_pool sur un pool de cache persistant.'
+        state_local_many: 'L''état du planning est gardé sur un seul serveur, mais des workers ont tourné sur %count% serveurs : un worker scheduler sur un autre serveur ne sait pas où le premier s''était arrêté. Utilisez un pool partagé (Redis, base de données).'
+        state_local: 'L''état du planning est gardé sur ce serveur : très bien tant qu''un seul serveur fait tourner le worker scheduler.'
+        state_shared: L'état du planning est gardé dans un stockage partagé.
+        state_unknown: Headway ne sait pas dire si l'état du planning est partagé entre serveurs.
+        lock_off: 'Le verrouillage est coupé (headway.lock_factory: null) : deux workers scheduler envoient chacun tous les runs, et les runs d''un job peuvent se chevaucher.'
+        lock_memory: 'Les verrous sont gardés dans la mémoire de chaque worker : ils ne séparent ni deux workers scheduler, ni deux runs d''un job.'
+        lock_local_many: 'Les verrous sont locaux à un serveur, mais des workers ont tourné sur %count% serveurs : ils ne séparent pas les serveurs. Utilisez un stockage de verrous partagé (Redis, base de données).'
+        lock_local: 'Les verrous sont locaux à ce serveur : très bien tant qu''un seul serveur fait tourner les workers.'
+        lock_shared: Les verrous sont gardés dans un stockage partagé.
         paused_none: 'Aucun job en pause depuis plus de %days% jours.'
         paused_long: 'En pause depuis plus de %days% jours : %jobs%.'
     status:

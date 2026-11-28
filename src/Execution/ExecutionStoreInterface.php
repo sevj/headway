@@ -91,5 +91,12 @@ interface ExecutionStoreInterface
      */
     public function countByStatus(\DateTimeImmutable $since): array;
 
+    /**
+     * The servers the workers that started runs since $since ran on.
+     *
+     * @return list<string>
+     */
+    public function workerHosts(\DateTimeImmutable $since): array;
+
     public function prune(\DateTimeImmutable $before, \DateTimeImmutable $failuresBefore): int;
 }

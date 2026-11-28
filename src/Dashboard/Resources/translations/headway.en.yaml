@@ -222,6 +222,8 @@ health:
         failed: failed runs
         missed: missed runs
         paused: paused jobs
+        state: schedule state
+        lock: lock
     detail:
         worker_silent: '{1} No scheduler worker reads %schedules%: every job of it is missed. Run "%command%".|]1,Inf[ No scheduler worker reads %schedules%: every job of them is missed. Run "%command%".'
         worker_ticking: 'Ticking: %schedules%'
@@ -229,6 +231,16 @@ health:
         transport_stuck: '{1} 1 run waited more than %grace% s for a worker (%job%). Is a worker consuming the job transport?|]1,Inf[ %count% runs waited more than %grace% s for a worker, the oldest for %job%. Is a worker consuming the job transport?'
         failed: '{0} No failed runs in the last 24 h.|{1} 1 failed run in the last 24 h.|]1,Inf[ %count% failed runs in the last 24 h.'
         missed: '{0} No missed runs in the last 24 h.|{1} 1 missed run in the last 24 h.|]1,Inf[ %count% missed runs in the last 24 h.'
+        state_memory: 'The schedule state is kept in memory: a restarted scheduler worker forgets where it stopped and never sees the runs it missed. Set headway.state_pool to a persistent cache pool.'
+        state_local_many: 'The schedule state is kept on one server, but workers ran on %count% servers: a scheduler worker on another server does not know where the first one stopped. Use a shared pool (Redis, database).'
+        state_local: 'The schedule state is kept on this server: fine while one server runs the scheduler worker.'
+        state_shared: The schedule state is kept in a shared store.
+        state_unknown: Headway cannot tell whether the schedule state is shared between servers.
+        lock_off: 'Locking is off (headway.lock_factory: null): two scheduler workers both send every run, and runs of a job may overlap.'
+        lock_memory: 'Locks are kept in each worker''s memory: they keep neither two scheduler workers nor two runs of a job apart.'
+        lock_local_many: 'Locks are local to one server, but workers ran on %count% servers: they do not keep the servers apart. Use a shared lock store (Redis, database).'
+        lock_local: 'Locks are local to this server: fine while one server runs the workers.'
+        lock_shared: Locks are kept in a shared store.
         paused_none: 'No job paused for more than %days% days.'
         paused_long: 'Paused for more than %days% days: %jobs%.'
     status:

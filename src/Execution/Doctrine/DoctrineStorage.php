@@ -332,6 +332,23 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         return $counts;
     }
 
+    public function workerHosts(\DateTimeImmutable $since): array
+    {
+        $hosts = [];
+        foreach ($this->connection->fetchFirstColumn(\sprintf('SELECT DISTINCT worker FROM %s WHERE started_at >= ? AND worker IS NOT NULL', $this->executions), [$this->time($since)]) as $worker) {
+            $hosts[strstr($this->string($worker), ':', true) ?: $this->string($worker)] = true;
+        }
+        foreach ($this->heartbeats() as $beat) {
+            if ($beat['at'] >= $since) {
+                $hosts[strstr($beat['worker'], ':', true) ?: $beat['worker']] = true;
+            }
+        }
+        $hosts = array_map(strval(...), array_keys($hosts));
+        sort($hosts);
+
+        return $hosts;
+    }
+
     public function prune(\DateTimeImmutable $before, \DateTimeImmutable $failuresBefore): int
     {
         return (int) $this->connection->executeStatement(
