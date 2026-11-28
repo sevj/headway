@@ -9,8 +9,9 @@
 {% set last = history|first %}
 <div class="sy-head">
 <div>
-<h1>{{ job.label }} {% if paused %}<span class="sy-badge off solid">{{ 'status.paused'|trans|upper }}</span>{% elseif last %}{{ hw.badge(last.status, true) }}{% endif %}</h1>
-<div class="sub">{{ ('job.from.' ~ job.source.value)|trans({'%schedule%': job.schedule}) }}{% if target %} · {{ 'job.created_by'|trans({'%who%': target.createdBy, '%when%': target.createdAt ? target.createdAt|date('Y-m-d') : '—'}) }}{% endif %}</div>
+{% set product = headway_product_of(job.id) %}
+<h1 class="hw-title">{% if product %}{{ hw.mark(product) }}{% endif %}{{ job.label }} {% if paused %}<span class="sy-badge off solid">{{ 'status.paused'|trans|upper }}</span>{% elseif last %}{{ hw.badge(last.status, true) }}{% endif %}</h1>
+<div class="sub">{% if product %}{{ hw.product(product) }} {% endif %}{{ ('job.from.' ~ job.source.value)|trans({'%schedule%': job.schedule}) }}{% if target %} · {{ 'job.created_by'|trans({'%who%': target.createdBy, '%when%': target.createdAt ? target.createdAt|date('Y-m-d') : '—'}) }}{% endif %}</div>
 </div>
 <div class="sy-actions">
 {% if can_operate %}
@@ -33,6 +34,7 @@
 <div class="sy-ph"><h2>{{ 'job.definition'|trans }} {% if job.source.value == 'code' %}<small>{{ 'job.read_only'|trans }}</small>{% endif %}</h2></div>
 <div class="sy-kv" style="padding: 16px 20px">
 <span>{{ 'job.schedule'|trans }}</span><span>{{ hw.words(words) }}{% if words.expression %} <span class="sy-mu">· {{ words.expression }}</span>{% endif %}</span>
+{% if product %}<span>{{ 'job.product'|trans }}</span><span>{{ hw.product(product) }}</span>{% endif %}
 {% if target %}<span>{{ 'job.target'|trans }}</span><span>{{ targetLabel }} <span class="sy-mu">· {{ target.targetId }}</span></span>
 <span>{{ 'job.parameters'|trans }}</span><span>{% for name, value in target.parameters %}{{ name }} = {{ value }}{{ not loop.last ? ' · ' : '' }}{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endfor %}</span>
 {% else %}<span>{{ 'job.runs'|trans }}</span><span>{{ job.label }}</span>{% endif %}

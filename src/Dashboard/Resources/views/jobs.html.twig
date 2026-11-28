@@ -29,7 +29,7 @@
 {% for row in rows %}
 {% set last = row.last %}
 <a class="sy-tr{{ row.attention == 2 ? ' bad' : (row.attention == 1 ? ' warn' : '') }}" role="row" href="{{ path('headway_job', {id: row.job.id}) }}" data-search-text="{{ row.job.id }} {{ row.job.label }}">
-<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.job'|trans }}</span><span class="strong{{ row.paused ? ' sy-mu' : '' }}">{{ row.job.label }}</span><small>{{ row.job.id }}</small></span>
+<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.job'|trans }}</span><span class="strong hw-job{{ row.paused ? ' sy-mu' : '' }}">{% set product = headway_product_of(row.job.id) %}{% if product %}{{ hw.mark(product) }}{% endif %}{{ row.job.label }}</span><small>{{ row.job.id }}</small></span>
 <span role="cell"><span class="sy-cell-label">{{ 'jobs.col.source'|trans }}</span>{{ hw.source(row.job) }}</span>
 <span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.schedule'|trans }}</span><span>{{ hw.words(row.words) }}</span>{% if row.words.expression %}<small>{{ row.words.expression }}</small>{% endif %}</span>
 <span role="cell"><span class="sy-cell-label">{{ 'jobs.col.next'|trans }}</span>{% if row.paused %}<span class="sy-badge off">{{ 'status.paused'|trans|upper }}</span>{% elseif row.next %}{{ row.next|date(row.next|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}{% else %}—{% endif %}</span>

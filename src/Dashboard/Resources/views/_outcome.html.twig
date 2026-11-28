@@ -3,7 +3,7 @@
 {%- if execution.status.value == 'missed' and execution.missedCount > 1 -%}
 {{ 'outcome.missed_group'|trans({'%count%': execution.missedCount, '%until%': execution.missedUntil|date('H:i')}) }}{% if execution.note %} · {{ hw.note(execution.note) }}{% endif %}
 {%- elseif execution.startedRef -%}
-{{ 'outcome.started'|trans({'%ref%': execution.startedRef}) }}{% if execution.note %} · {{ hw.note(execution.note) }}{% endif %}
+{% set resolved = headway_reference(execution.startedRef) %}{{ 'outcome.started'|trans({'%ref%': ''}) }}<span class="hw-ref">{% if resolved.product %}{{ hw.mark(resolved.product) }}{% endif %}{{ resolved.label }}</span>{% if execution.note %} · {{ hw.note(execution.note) }}{% endif %}
 {%- elseif execution.errorMessage -%}
 {{ execution.errorClass ? execution.errorClass ~ ' · ' : '' }}{{ execution.errorMessage|sy_truncate(140) }}
 {%- elseif execution.note -%}

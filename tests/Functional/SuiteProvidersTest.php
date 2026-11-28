@@ -71,7 +71,10 @@ final class SuiteProvidersTest extends KernelTestCase
         self::assertSame('/switchyard/headway/health', $worker->url);
 
         $summary = (new HeadwaySummary($board, $translator, $router))->summary();
-        self::assertSame(['Runs · 24h', 'Failed · 24h', 'Missed · 24h'], array_map(static fn ($figure): string => $figure->label, $summary->figures));
+        self::assertSame(["Runs 24\u{a0}h", "Failed 24\u{a0}h", "Missed 24\u{a0}h"], array_map(static fn ($figure): string => $figure->label, $summary->figures));
+        foreach ($summary->lines as $line) {
+            self::assertStringNotContainsString('headway:', $line->text, 'Headway\'s own tasks and the products\' tasks are left out of the next runs');
+        }
         self::assertSame(['1', '1', '0'], array_map(static fn ($figure): string => $figure->value, $summary->figures));
         self::assertSame(Tone::Bad, $summary->figures[1]->tone);
         self::assertNotEmpty($summary->lines);

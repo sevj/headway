@@ -27,6 +27,8 @@ use Headway\Dashboard\Suite\HeadwayNavigation;
 use Headway\Dashboard\Suite\HeadwayProduct;
 use Headway\Dashboard\Suite\HeadwaySearch;
 use Headway\Dashboard\Suite\HeadwaySummary;
+use Headway\Dashboard\SuiteLinks;
+use Headway\Dashboard\SuiteLinksExtension;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\ExecutionStoreInterface;
@@ -334,6 +336,13 @@ final class HeadwayBundle extends AbstractBundle
             ])
             ->tag('controller.service_arguments');
         $services->set(HeadwayProduct::class)->tag('switchyard.product');
+        $services->set(SuiteLinks::class)->args([
+            tagged_iterator('switchyard.product'),
+            tagged_iterator('switchyard.reference_resolver'),
+            service(TargetJobStoreInterface::class),
+            service('router'),
+        ]);
+        $services->set(SuiteLinksExtension::class)->args([service(SuiteLinks::class)])->tag('twig.extension');
         $services->set(HeadwayReferenceResolver::class)
             ->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('router')])
             ->tag('switchyard.reference_resolver');
