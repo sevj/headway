@@ -8,6 +8,14 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+### Changed
+- Headway installs with switchyard-kit 0.3 as well as 0.2, so it sits next to the Fluxx and Tollbooth
+  versions that require the kit's 0.3 line.
+- switchyard-ui 0.1.8 or later is required: the figures at the top of the screens now use its shared
+  style instead of Headway's own copy. They look the same.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added

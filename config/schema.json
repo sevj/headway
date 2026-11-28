@@ -2461,6 +2461,43 @@
                             "connection": "default",
                             "table": "switchyard_user"
                         }
+                    },
+                    "health": {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "token": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null,
+                                "description": "The token monitoring tools send to /switchyard/health.json (\"Authorization: Bearer <token>\" or ?token=), such as \"%env(SWITCHYARD_HEALTH_TOKEN)%\". Without one, the endpoint answers 404."
+                            }
+                        },
+                        "additionalProperties": false,
+                        "default": {
+                            "token": null
+                        }
+                    },
+                    "search": {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "budget_ms": {
+                                "$ref": "#/$defs/types/integer",
+                                "minimum": 10,
+                                "default": 250,
+                                "description": "How long each product may take to answer the suite search before it is left out."
+                            },
+                            "limit": {
+                                "$ref": "#/$defs/types/integer",
+                                "minimum": 1,
+                                "maximum": 20,
+                                "default": 5,
+                                "description": "Results per type of each product (endpoints, keys…); a product shows at most three times this many."
+                            }
+                        },
+                        "additionalProperties": false,
+                        "default": {
+                            "budget_ms": 250,
+                            "limit": 5
+                        }
                     }
                 },
                 "additionalProperties": false

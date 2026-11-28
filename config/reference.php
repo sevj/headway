@@ -494,6 +494,13 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         connection?: scalar|Param|null, // The DBAL connection holding the user table: a DoctrineBundle connection name, or a service id. // Default: "default"
  *         table?: scalar|Param|null, // Default: "switchyard_user"
  *     },
+ *     health?: array{
+ *         token?: scalar|Param|null, // The token monitoring tools send to /switchyard/health.json ("Authorization: Bearer <token>" or ?token=), such as "%env(SWITCHYARD_HEALTH_TOKEN)%". Without one, the endpoint answers 404. // Default: null
+ *     },
+ *     search?: array{
+ *         budget_ms?: int|Param, // How long each product may take to answer the suite search before it is left out. // Default: 250
+ *         limit?: int|Param, // Results per type of each product (endpoints, keys…); a product shows at most three times this many. // Default: 5
+ *     },
  * }
  * @psalm-type HeadwayConfig = array{
  *     transport?: scalar|Param|null, // Messenger transport the scheduler worker sends the jobs to. A task that names its own transports keeps them. // Default: "headway_jobs"
