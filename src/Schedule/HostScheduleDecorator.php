@@ -19,6 +19,7 @@ use Symfony\Contracts\Cache\CacheInterface;
 final class HostScheduleDecorator implements ScheduleProviderInterface
 {
     private ?Schedule $schedule = null;
+    private ?string $version = null;
 
     public function __construct(
         private readonly ScheduleProviderInterface $inner,
@@ -36,12 +37,10 @@ final class HostScheduleDecorator implements ScheduleProviderInterface
             return $this->schedule;
         }
 
+        $this->version = $this->inner instanceof RefreshableScheduleInterface ? $this->inner->version() : null;
         $host = $this->inner->getSchedule();
         $schedule = new Schedule();
-        foreach ($host->getRecurringMessages() as $message) {
-            $job = $this->describer->describe($this->name, $message);
-            $schedule->add(RecurringMessage::trigger($message->getTrigger(), new PlannedRunProvider($job, $this->planner)));
-        }
+        $this->fill($schedule, $host);
 
         $lock = $host->getLock() ?? $this->locks?->createLock('headway.schedule.'.$this->name);
         if (null !== $lock) {
@@ -50,5 +49,31 @@ final class HostScheduleDecorator implements ScheduleProviderInterface
         $schedule->stateful($host->getState() ?? $this->state);
 
         return $this->schedule = $schedule;
+    }
+
+    /**
+     * Reloads the entries of a schedule that changed since it was built; Symfony then rebuilds its heap.
+     */
+    public function refresh(): void
+    {
+        if (null === $this->schedule || !$this->inner instanceof RefreshableScheduleInterface || $this->inner->version() === $this->version) {
+            return;
+        }
+
+        $this->version = $this->inner->version();
+        $this->schedule->clear();
+        $this->fill($this->schedule, $this->inner->getSchedule());
+    }
+
+    private function fill(Schedule $schedule, Schedule $host): void
+    {
+        $messages = [];
+        foreach ($host->getRecurringMessages() as $message) {
+            $job = $this->describer->describe($this->name, $message);
+            $messages[] = RecurringMessage::trigger($message->getTrigger(), new PlannedRunProvider($job, $this->planner));
+        }
+        if ([] !== $messages) {
+            $schedule->add(...$messages);
+        }
     }
 }

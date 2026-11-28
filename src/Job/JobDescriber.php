@@ -29,6 +29,10 @@ final readonly class JobDescriber
         $provider = $message->getProvider();
         $source = $schedule === $this->productSchedule ? JobSource::Product : JobSource::Code;
 
+        if ($provider instanceof NamedMessageProvider) {
+            return new Job($provider->getId(), $schedule, $provider->source, $provider->label, $message->getTrigger());
+        }
+
         if (!$provider instanceof StaticMessageProvider) {
             $id = 'provider:'.$provider::class.':'.$provider->getId();
 

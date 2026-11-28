@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Headway\Runtime;
 
 use Headway\Execution\Outcome;
+use Headway\Job\StartTarget;
+use Headway\Job\TargetRegistry;
+use Switchyard\Contracts\Reference\ObjectReference;
 use Symfony\Component\Console\Exception\RunCommandFailedException;
 use Symfony\Component\Console\Messenger\RunCommandContext;
 use Symfony\Component\Messenger\Envelope;
@@ -25,17 +28,25 @@ final readonly class MessageRunner
 {
     public function __construct(
         private MessageBusInterface $bus,
+        private TargetRegistry $targets = new TargetRegistry(),
         private int $outputLines = 50,
     ) {
     }
 
-    public function run(string $schedule, RecurringMessage $message, \DateTimeImmutable $scheduledAt): Outcome
+    /**
+     * @param array<string, mixed> $parameters set at "run now"; a target job's own parameters fill the gaps
+     */
+    public function run(string $executionId, string $schedule, RecurringMessage $message, \DateTimeImmutable $scheduledAt, array $parameters = []): Outcome
     {
         $context = new MessageContext($schedule, $message->getId(), $message->getTrigger(), $scheduledAt);
         $outputs = [];
         $exitCode = null;
 
         foreach ($message->getMessages($context) as $item) {
+            if ($item instanceof StartTarget) {
+                return $this->start($executionId, $item, $parameters);
+            }
+
             $envelope = $item instanceof RedispatchMessage ? Envelope::wrap($item->envelope) : Envelope::wrap($item);
             try {
                 $result = $this->bus->dispatch($envelope->with(new ReceivedStamp('headway')))->last(HandledStamp::class)?->getResult();
@@ -56,6 +67,27 @@ final readonly class MessageRunner
         }
 
         return new Outcome(true, $exitCode, $this->tail($outputs));
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    private function start(string $executionId, StartTarget $target, array $parameters): Outcome
+    {
+        $merged = $target->parameters;
+        foreach ($parameters as $name => $value) {
+            if (null === $value || \is_string($value) || \is_int($value) || \is_bool($value)) {
+                $merged[$name] = $value;
+            }
+        }
+
+        try {
+            $started = $this->targets->start($target->targetId, $merged, new ObjectReference('headway', 'execution', $executionId));
+        } catch (\Throwable $error) {
+            return Outcome::failure($error);
+        }
+
+        return null === $started ? new Outcome(true) : Outcome::started((string) $started);
     }
 
     /**

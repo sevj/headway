@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Headway\Execution;
 
 use Headway\Job\PolicyResolver;
+use Headway\Job\TargetRegistry;
 use Psr\Clock\ClockInterface;
+use Switchyard\Contracts\Reference\ObjectReference;
+use Switchyard\Contracts\Schedule\TargetStatus;
 
 /**
  * Finds runs that never started and runs past their maximum duration.
@@ -19,16 +22,23 @@ final readonly class Detector
         private PolicyResolver $policies,
         private ClockInterface $clock,
         private int $grace = 120,
+        private TargetRegistry $targets = new TargetRegistry(),
     ) {
     }
 
     /**
-     * @return array{missed: int, too_long: int}
+     * @return array{missed: int, too_long: int, ended: int}
      */
     public function detect(): array
     {
         $now = $this->clock->now();
-        $found = ['missed' => 0, 'too_long' => 0];
+        $found = ['missed' => 0, 'too_long' => 0, 'ended' => 0];
+
+        foreach ($this->executions->followingStarted() as $execution) {
+            if ($this->follow($execution)) {
+                ++$found['ended'];
+            }
+        }
 
         foreach ($this->executions->queuedBefore($now->modify(\sprintf('-%d seconds', $this->grace))) as $execution) {
             $this->executions->markMissed($execution->id, \sprintf('no worker took it from the queue within %d s', $this->grace));
@@ -44,5 +54,37 @@ final readonly class Detector
         }
 
         return $found;
+    }
+
+    private function follow(Execution $execution): bool
+    {
+        $reference = $execution->startedRef ?? '';
+        try {
+            $status = $this->targets->status(ObjectReference::fromString($reference));
+        } catch (\InvalidArgumentException) {
+            $status = null;
+        }
+
+        return match ($status) {
+            TargetStatus::Succeeded => $this->end($execution, new Outcome(true)),
+            TargetStatus::Failed => $this->end($execution, new Outcome(false, errorMessage: \sprintf('%s failed.', $reference))),
+            TargetStatus::Cancelled => $this->cancel($execution, \sprintf('%s was cancelled.', $reference)),
+            TargetStatus::Running => false,
+            null => $this->cancel($execution, \sprintf('No installed product knows %s any more.', $reference)),
+        };
+    }
+
+    private function end(Execution $execution, Outcome $outcome): bool
+    {
+        $this->executions->finish($execution->id, $outcome);
+
+        return true;
+    }
+
+    private function cancel(Execution $execution, string $note): bool
+    {
+        $this->executions->cancel($execution->id, $note);
+
+        return true;
     }
 }

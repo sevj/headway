@@ -23,6 +23,18 @@ interface ExecutionStoreInterface
     public function cancel(string $executionId, string $note): void;
 
     /**
+     * Records what a run started in another product; the run stays running until that work ends.
+     */
+    public function attachStarted(string $executionId, string $reference): void;
+
+    /**
+     * Running executions that wait for the work they started in another product.
+     *
+     * @return list<Execution>
+     */
+    public function followingStarted(): array;
+
+    /**
      * Records missed occurrences. Consecutive misses of a job are grouped into one execution.
      */
     public function recordMissed(string $jobId, string $schedule, \DateTimeImmutable $scheduledAt, ?\DateTimeImmutable $previousOccurrence, string $note): void;

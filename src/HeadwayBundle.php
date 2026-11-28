@@ -12,11 +12,15 @@ use Headway\Command\PauseCommand;
 use Headway\Command\PruneCommand;
 use Headway\Command\ResumeCommand;
 use Headway\Command\RunCommand;
+use Headway\Command\ScheduleCommand;
 use Headway\Command\SetupCommand;
+use Headway\Command\TargetsCommand;
+use Headway\Command\UnscheduleCommand;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
+use Headway\Execution\TargetJobStoreInterface;
 use Headway\Health\HealthChecks;
 use Headway\Job\JobCatalog;
 use Headway\Job\JobDescriber;
@@ -24,6 +28,7 @@ use Headway\Job\MissedRunPolicy;
 use Headway\Job\OverlapPolicy;
 use Headway\Job\Policies;
 use Headway\Job\PolicyResolver;
+use Headway\Job\TargetRegistry;
 use Headway\Runtime\MessageRunner;
 use Headway\Runtime\RunJob;
 use Headway\Runtime\RunJobHandler;
@@ -31,6 +36,9 @@ use Headway\Schedule\DecorateSchedulesPass;
 use Headway\Schedule\HeadwaySchedule;
 use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
+use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
+use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
+use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -41,6 +49,7 @@ use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 /**
  * @phpstan-type PolicyConfig array{overlap: ?string, missed: ?string, max_duration: ?int}
@@ -56,6 +65,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *     retention: array{executions: int, failures: int},
  *     defaults: array{overlap: string, missed: string, max_duration: ?int},
  *     jobs: array<string, PolicyConfig>,
+ *     product_tasks: array<string, array{enabled: ?bool, schedule: ?string}>,
  * }
  */
 final class HeadwayBundle extends AbstractBundle
@@ -121,6 +131,16 @@ final class HeadwayBundle extends AbstractBundle
                         ->integerNode('max_duration')->info('Seconds; a run past it is flagged too long.')->defaultNull()->min(1)->end()
                     ->end()
                 ->end()
+                ->arrayNode('product_tasks')
+                    ->info('Turn on or off, or reschedule, the maintenance tasks of the installed products, keyed by task id ("fluxx.prune_runs").')
+                    ->useAttributeAsKey('id')
+                    ->arrayPrototype()
+                        ->children()
+                            ->booleanNode('enabled')->defaultNull()->end()
+                            ->scalarNode('schedule')->info('A cron expression or an interval.')->defaultNull()->end()
+                        ->end()
+                    ->end()
+                ->end()
                 ->arrayNode('jobs')
                     ->info('Policies of single jobs, keyed by job id (see headway:list).')
                     ->useAttributeAsKey('id')
@@ -148,6 +168,11 @@ final class HeadwayBundle extends AbstractBundle
         $connection = $config['connection'];
         $services = $container->services();
 
+        $builder->registerForAutoconfiguration(RecurringTaskProviderInterface::class)->addTag('switchyard.recurring_task_provider');
+        $builder->registerForAutoconfiguration(SchedulableTargetProviderInterface::class)->addTag('switchyard.schedulable_target_provider');
+        $builder->registerForAutoconfiguration(ObjectReferenceResolverInterface::class)->addTag('switchyard.reference_resolver');
+        $services->set(TargetRegistry::class)->args([tagged_iterator('switchyard.schedulable_target_provider')]);
+
         $services->alias('headway.state_pool', $config['state_pool']);
         if (null !== $config['lock_factory']) {
             $services->alias('headway.lock_factory', $config['lock_factory']);
@@ -161,6 +186,7 @@ final class HeadwayBundle extends AbstractBundle
                 $config['defaults']['max_duration'],
             ]),
             array_map(static fn (array $policy): array => array_filter($policy, static fn (mixed $value): bool => null !== $value), $config['jobs']),
+            service(DoctrineStorage::class),
         ]);
 
         $services->set(DoctrineStorage::class)->args([
@@ -170,6 +196,7 @@ final class HeadwayBundle extends AbstractBundle
         ]);
         $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
         $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
+        $services->alias(TargetJobStoreInterface::class, DoctrineStorage::class);
 
         $services->set(JobCatalog::class)->args([null, [], service(JobDescriber::class)]);
 
@@ -184,13 +211,18 @@ final class HeadwayBundle extends AbstractBundle
         ]);
 
         $services->set('headway.schedule_provider', HeadwaySchedule::class)
+            ->args([
+                tagged_iterator('switchyard.recurring_task_provider'),
+                array_map(static fn (array $task): array => array_filter($task, static fn (mixed $value): bool => null !== $value), $config['product_tasks']),
+                service(TargetJobStoreInterface::class),
+            ])
             ->tag('scheduler.schedule_provider', ['name' => self::PRODUCT_SCHEDULE]);
 
         $services->set(HeartbeatListener::class)
-            ->args([service(JobStateStoreInterface::class), service('clock'), []])
+            ->args([service(JobStateStoreInterface::class), service('clock'), [], 10, tagged_iterator('headway.refreshable_schedule')])
             ->tag('kernel.event_listener', ['event' => WorkerRunningEvent::class]);
 
-        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), $config['output_lines']]);
+        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), service(TargetRegistry::class), $config['output_lines']]);
         $services->set(RunJobHandler::class)
             ->args([
                 service(JobCatalog::class),
@@ -209,6 +241,7 @@ final class HeadwayBundle extends AbstractBundle
             service(PolicyResolver::class),
             service('clock'),
             $config['missed_run_grace'],
+            service(TargetRegistry::class),
         ]);
         $services->set(HealthChecks::class)->args([
             service(JobCatalog::class),
@@ -227,5 +260,8 @@ final class HeadwayBundle extends AbstractBundle
         $services->set(DetectCommand::class)->args([service(Detector::class)])->tag('console.command');
         $services->set(PruneCommand::class)->args([service(ExecutionStoreInterface::class), service('clock'), $config['retention']['executions'], $config['retention']['failures']])->tag('console.command');
         $services->set(HealthCommand::class)->args([service(HealthChecks::class)])->tag('console.command');
+        $services->set(TargetsCommand::class)->args([service(TargetRegistry::class)])->tag('console.command');
+        $services->set(ScheduleCommand::class)->args([service(TargetRegistry::class), service(TargetJobStoreInterface::class), service('clock')])->tag('console.command');
+        $services->set(UnscheduleCommand::class)->args([service(TargetJobStoreInterface::class)])->tag('console.command');
     }
 }

@@ -45,7 +45,7 @@ final class DecorateSchedulesPass implements CompilerPassInterface
                 new Reference(JobDescriber::class),
                 new Reference('headway.state_pool'),
                 new Reference('headway.lock_factory', ContainerInterface::NULL_ON_INVALID_REFERENCE),
-            ]))->setDecoratedService($id));
+            ]))->setDecoratedService($id)->addTag('headway.refreshable_schedule'));
             $providers[$name] = new Reference($decorator.'.inner');
         }
 
