@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Headway\Runtime;
 
 use Headway\Execution\Outcome;
+use Headway\Job\HostCommandTargets;
 use Headway\Job\StartTarget;
 use Headway\Job\TargetRegistry;
 use Switchyard\Contracts\Reference\ObjectReference;
 use Symfony\Component\Console\Exception\RunCommandFailedException;
 use Symfony\Component\Console\Messenger\RunCommandContext;
+use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
@@ -30,6 +32,7 @@ final readonly class MessageRunner
         private MessageBusInterface $bus,
         private TargetRegistry $targets = new TargetRegistry(),
         private int $outputLines = 50,
+        private HostCommandTargets $commands = new HostCommandTargets(),
     ) {
     }
 
@@ -44,7 +47,15 @@ final readonly class MessageRunner
 
         foreach ($message->getMessages($context) as $item) {
             if ($item instanceof StartTarget) {
-                return $this->start($executionId, $item, $parameters);
+                try {
+                    $input = $this->commands->input($item->targetId, [...$item->parameters, ...$parameters]);
+                } catch (\InvalidArgumentException $error) {
+                    return Outcome::failure($error);
+                }
+                if (null === $input) {
+                    return $this->start($executionId, $item, $parameters);
+                }
+                $item = new RunCommandMessage($input);
             }
 
             $envelope = $item instanceof RedispatchMessage ? Envelope::wrap($item->envelope) : Envelope::wrap($item);

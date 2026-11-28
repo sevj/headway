@@ -35,6 +35,7 @@ use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Health\HealthChecks;
+use Headway\Job\HostCommandTargets;
 use Headway\Job\JobCatalog;
 use Headway\Job\JobDescriber;
 use Headway\Job\MissedRunPolicy;
@@ -49,6 +50,7 @@ use Headway\Schedule\DecorateSchedulesPass;
 use Headway\Schedule\HeadwaySchedule;
 use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
+use Headway\Schedule\SchedulableCommandsPass;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
@@ -96,6 +98,7 @@ final class HeadwayBundle extends AbstractBundle
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new DecorateSchedulesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -16);
+        $container->addCompilerPass(new SchedulableCommandsPass());
     }
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
@@ -258,7 +261,8 @@ final class HeadwayBundle extends AbstractBundle
             ->args([service(JobStateStoreInterface::class), service('clock'), [], 10, tagged_iterator('headway.refreshable_schedule')])
             ->tag('kernel.event_listener', ['event' => WorkerRunningEvent::class]);
 
-        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), service(TargetRegistry::class), $config['output_lines']]);
+        $services->set(HostCommandTargets::class)->args([[]])->tag('switchyard.schedulable_target_provider');
+        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), service(TargetRegistry::class), $config['output_lines'], service(HostCommandTargets::class)]);
         $services->set(RunJobHandler::class)
             ->args([
                 service(JobCatalog::class),

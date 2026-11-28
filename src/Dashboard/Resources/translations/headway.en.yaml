@@ -249,6 +249,8 @@ health:
         warning: warning
         critical: critical
 job_new:
+    'yes': yes
+    'no': no
     title: Schedule a target
     crumb: schedule a target
     sub: only what a product or the application exposes can be scheduled · no command line

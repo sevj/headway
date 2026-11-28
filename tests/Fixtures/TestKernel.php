@@ -11,6 +11,7 @@ use Headway\Tests\Fixtures\App\Cleanup;
 use Headway\Tests\Fixtures\App\FakeProduct;
 use Headway\Tests\Fixtures\App\FakeSuiteProduct;
 use Headway\Tests\Fixtures\App\ImportCommand;
+use Headway\Tests\Fixtures\App\ReindexCommand;
 use Switchyard\Kit\SwitchyardKitBundle;
 use Switchyard\Ui\SwitchyardUiBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -112,5 +113,6 @@ class TestKernel extends Kernel
         $services->set(Cleanup::class);
         $services->set(FakeProduct::class);
         $services->set(FakeSuiteProduct::class);
+        $services->set(ReindexCommand::class);
     }
 }

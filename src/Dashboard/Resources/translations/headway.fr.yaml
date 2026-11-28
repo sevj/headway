@@ -249,6 +249,8 @@ health:
         warning: alerte
         critical: critique
 job_new:
+    'yes': oui
+    'no': non
     title: Planifier une cible
     crumb: planifier une cible
     sub: on ne planifie que ce qu'un produit ou l'application expose · pas de ligne de commande

@@ -63,7 +63,9 @@ final class SuiteLinks
             default => null,
         };
 
-        return null === $id || 'headway' === $id ? null : $this->product($id);
+        $product = null === $id || 'headway' === $id ? null : $this->product($id);
+
+        return null === $product || null === $product['url'] ? null : $product;
     }
 
     /**
