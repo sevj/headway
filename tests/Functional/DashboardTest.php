@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Headway\Tests\Functional;
+
+use Headway\Execution\Doctrine\DoctrineStorage;
+use Headway\Execution\Outcome;
+use Headway\Execution\TargetJob;
+use Headway\Execution\Trigger;
+use Headway\Job\Policies;
+use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\Clock;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\NativeClock;
+
+final class DashboardTest extends WebTestCase
+{
+    private KernelBrowser $browser;
+    private DoctrineStorage $storage;
+
+    protected function setUp(): void
+    {
+        Clock::set(new MockClock('2026-11-28 14:06:00', 'UTC'));
+        $this->browser = self::createClient();
+        $state = self::getContainer()->get('cache.app');
+        \assert($state instanceof CacheItemPoolInterface);
+        $state->clear();
+        $storage = self::getContainer()->get(DoctrineStorage::class);
+        \assert($storage instanceof DoctrineStorage);
+        $this->storage = $storage;
+        $this->storage->setup();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        Clock::set(new NativeClock());
+        @unlink(sys_get_temp_dir().'/headway-tests/headway.sqlite');
+    }
+
+    public function testEveryScreenRendersWithItsData(): void
+    {
+        $failed = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $this->storage->start($failed, 'web-1:42');
+        $this->storage->finish($failed, new Outcome(false, 1, "connecting to erp\nthe ERP did not answer", 'App\Erp\TimeoutException', 'The ERP did not answer within 240 s'));
+        $this->storage->recordMissed('command:headway:detect', 'headway', new \DateTimeImmutable('2026-11-28 13:00', new \DateTimeZone('UTC')), null, 'the scheduler worker was not running');
+        $this->storage->saveTargetJob(new TargetJob('sync_2min', 'fake.workflow.sync', '2 minutes', ['channel' => 'shopify'], new Policies(), null, 'admin@demo.test'));
+
+        $jobs = $this->page('/switchyard/headway/jobs');
+        self::assertStringContainsString('app:import --source=erp', $jobs);
+        self::assertStringContainsString('sync_2min', $jobs);
+        self::assertStringContainsString('every minute', $jobs, 'an interval in words');
+        self::assertStringNotContainsString('every 60 seconds', $jobs, 'the words say it all');
+        self::assertStringContainsString('every day at 03:00', $jobs, 'a product task\'s cron in words');
+        self::assertStringContainsString('class="hw-strip"', $jobs);
+        self::assertMatchesRegularExpression('/sy-tr bad.*app:import --source=erp/s', $jobs, 'a failing job comes first, tinted');
+
+        $job = $this->page('/switchyard/headway/jobs/command:app:import --source=erp');
+        self::assertStringContainsString('The ERP did not answer within 240 s', $job);
+        self::assertStringContainsString('Run now', $job);
+        self::assertStringContainsString('Next 10 runs', $job);
+
+        $target = $this->page('/switchyard/headway/jobs/screen:sync_2min');
+        self::assertStringContainsString('fake.workflow.sync', $target);
+        self::assertStringContainsString('channel = shopify', $target);
+
+        $executions = $this->page('/switchyard/headway/executions');
+        self::assertStringContainsString('FAILED', $executions);
+        $execution = $this->page('/switchyard/headway/executions/'.$failed);
+        self::assertStringContainsString('the ERP did not answer', $execution);
+        self::assertStringContainsString('App\Erp\TimeoutException', $execution);
+
+        $today = $this->page('/switchyard/headway/today');
+        self::assertStringContainsString('class="hw-timeline"', $today);
+        self::assertStringContainsString('hw-run bad', $today);
+
+        $health = $this->page('/switchyard/headway/health');
+        self::assertStringContainsString('scheduler worker', $health);
+
+        $form = $this->page('/switchyard/headway/jobs/new');
+        self::assertStringContainsString('fake.workflow.sync', $form);
+    }
+
+    public function testTheScreensAreInFrench(): void
+    {
+        $this->browser->request('GET', '/switchyard/headway/jobs', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Planifier une cible', (string) $this->browser->getResponse()->getContent());
+    }
+
+    public function testAnOperatorPausesRunsAndResumesAJob(): void
+    {
+        $page = $this->browser->request('GET', '/switchyard/headway/jobs/command:app:import --source=erp');
+        $this->browser->submit($page->selectButton('Pause')->form());
+        self::assertResponseRedirects();
+        self::assertTrue($this->storage->isPaused('command:app:import --source=erp'));
+
+        $page = $this->browser->followRedirect();
+        self::assertStringContainsString('The job is paused', (string) $this->browser->getResponse()->getContent());
+        $this->browser->submit($page->selectButton('Run now')->form());
+        self::assertSame('manual', $this->storage->lastOf('command:app:import --source=erp')?->trigger->value);
+
+        $page = $this->browser->followRedirect();
+        $this->browser->submit($page->selectButton('Resume')->form());
+        self::assertFalse($this->storage->isPaused('command:app:import --source=erp'));
+    }
+
+    public function testAFormWithoutItsTokenIsRefused(): void
+    {
+        $this->browser->request('POST', '/switchyard/headway/jobs/command:app:import --source=erp/pause', ['_token' => 'forged']);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertFalse($this->storage->isPaused('command:app:import --source=erp'));
+    }
+
+    public function testAnAdminSchedulesATargetFromTheForm(): void
+    {
+        $page = $this->browser->request('GET', '/switchyard/headway/jobs/new');
+        $form = $page->selectButton('Save the job')->form([
+            'name' => 'sync_hourly',
+            'target' => 'fake.workflow.sync',
+            'schedule' => '0 * * * *',
+            'parameters[channel]' => 'amazon',
+        ]);
+        $this->browser->submit($form);
+
+        self::assertResponseRedirects();
+        $saved = $this->storage->targetJob('sync_hourly');
+        self::assertSame('0 * * * *', $saved?->schedule);
+        self::assertSame(['channel' => 'amazon'], $saved->parameters);
+        self::assertStringContainsString('every hour at :00', $this->page('/switchyard/headway/jobs/screen:sync_hourly'));
+    }
+
+    private function page(string $url): string
+    {
+        $this->browser->request('GET', $url);
+        self::assertResponseIsSuccessful($url);
+
+        return (string) $this->browser->getResponse()->getContent();
+    }
+}

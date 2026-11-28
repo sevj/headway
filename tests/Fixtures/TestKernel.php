@@ -10,10 +10,14 @@ use Headway\HeadwayBundle;
 use Headway\Tests\Fixtures\App\Cleanup;
 use Headway\Tests\Fixtures\App\FakeProduct;
 use Headway\Tests\Fixtures\App\ImportCommand;
+use Switchyard\Kit\SwitchyardKitBundle;
+use Switchyard\Ui\SwitchyardUiBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 final class TestKernel extends Kernel
 {
@@ -50,6 +54,9 @@ final class TestKernel extends Kernel
     public function registerBundles(): iterable
     {
         yield new FrameworkBundle();
+        yield new TwigBundle();
+        yield new SwitchyardUiBundle();
+        yield new SwitchyardKitBundle();
         yield new HeadwayBundle();
     }
 
@@ -71,6 +78,11 @@ final class TestKernel extends Kernel
         return $handler;
     }
 
+    protected function configureRoutes(RoutingConfigurator $routes): void
+    {
+        $routes->import(\dirname(__DIR__, 2).'/config/routes.php');
+    }
+
     protected function configureContainer(ContainerConfigurator $container): void
     {
         $container->extension('framework', [
@@ -79,7 +91,11 @@ final class TestKernel extends Kernel
             'http_method_override' => false,
             'lock' => 'flock://'.sys_get_temp_dir().'/headway-tests/locks',
             'messenger' => ['transports' => ['headway_jobs' => 'in-memory://', 'cleanup' => 'in-memory://']],
+            'router' => ['utf8' => true],
+            'default_locale' => 'en',
+            'translator' => ['fallbacks' => ['en']],
         ]);
+        $container->extension('twig', ['strict_variables' => true]);
         $container->extension('headway', [
             'connection' => 'headway.test_connection',
             'jobs' => ['command:app:import --source=erp' => ['max_duration' => 600]],

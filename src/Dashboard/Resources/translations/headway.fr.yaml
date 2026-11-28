@@ -1,0 +1,217 @@
+nav:
+    jobs: Jobs
+    today: Aujourd'hui
+    executions: Exécutions
+    health: Santé
+search:
+    placeholder: Filtrer par nom, commande ou cible
+source:
+    code: code
+    product: produit
+    screens: écrans
+trigger:
+    schedule: planning
+    manual: manuel
+    catch_up: rattrapage
+status:
+    scheduled: planifié
+    running: en cours
+    succeeded: réussi
+    failed: échoué
+    skipped_overlap: sauté · chevauchement
+    missed: manqué
+    too_long: trop long
+    cancelled: annulé
+    paused: en pause
+policy:
+    overlap:
+        skip: sauter
+        wait: attendre
+        allow: autoriser
+    missed:
+        skip: sauter
+        run_once: une fois
+        run_all: tous
+schedule:
+    expression: '%expression%'
+    every_minute: chaque minute
+    every_n_seconds: '{1} chaque seconde|]1,Inf[ toutes les %count% secondes'
+    every_n_minutes: '{1} chaque minute|]1,Inf[ toutes les %count% minutes'
+    every_n_minutes_between: 'toutes les %count% minutes, %from%–%to%'
+    every_n_hours: '{1} chaque heure|]1,Inf[ toutes les %count% heures'
+    every_n_days: '{1} chaque jour|]1,Inf[ tous les %count% jours'
+    every_hour_at: 'chaque heure à %minute%'
+    every_day_at: 'chaque jour à %time%'
+    every_working_day_at: 'chaque jour ouvré à %time%'
+    every_weekday_at:
+        monday: 'chaque lundi à %time%'
+        tuesday: 'chaque mardi à %time%'
+        wednesday: 'chaque mercredi à %time%'
+        thursday: 'chaque jeudi à %time%'
+        friday: 'chaque vendredi à %time%'
+        saturday: 'chaque samedi à %time%'
+        sunday: 'chaque dimanche à %time%'
+col:
+    scheduled: Prévu
+    status: Statut
+    duration: Durée
+    outcome: Résultat
+    trigger: Déclencheur
+    job: Job
+    started: Démarré
+outcome:
+    missed_group: '%count% runs manqués, jusqu''à %until%'
+    started: 'a lancé %ref%'
+jobs:
+    title: Jobs
+    crumb: jobs
+    sub: '%count% jobs · %code% du code · %product% des produits · %screens% des écrans · %paused% en pause'
+    schedule_target: Planifier une cible
+    figures:
+        runs: Runs · 24 h
+        failed: Échecs · 24 h
+        missed: Manqués · 24 h
+        next: Prochain run
+    col:
+        job: Job · à traiter d'abord
+        source: Source
+        schedule: Planning
+        next: Prochain run
+        last: Dernier run
+        strip: '%count% derniers runs'
+    strip_label: 'les %count% derniers runs'
+    never: jamais lancé
+    empty: 'Aucun job : aucun planning Symfony ne déclare de tâche que Headway lit, aucun produit ne déclare de tâche de maintenance, et aucune cible n''est planifiée.'
+    foot: échecs et ratés d'abord, puis par prochain run
+job:
+    from:
+        code: 'du code · planning %schedule%'
+        product: 'tâche de maintenance d''un produit · %schedule%'
+        screens: 'créé sur une cible planifiable · %schedule%'
+    created_by: 'créé par %who% le %when%'
+    run_now: Lancer maintenant
+    pause: Mettre en pause
+    resume: Reprendre
+    edit: Modifier
+    delete: Supprimer
+    done:
+        ran: 'Le run est parti dans le transport des jobs.'
+        paused: 'Le job est en pause : ses runs planifiés sont sautés jusqu''à la reprise.'
+        resumed: 'Le job tourne de nouveau selon son planning.'
+    paused_notice: 'Mis en pause par %who% le %when%. Ses runs planifiés sont sautés ; « Lancer maintenant » marche toujours.'
+    failed_in_a_row: 'A échoué %count% fois de suite.'
+    see_execution: voir l'exécution
+    definition: Définition
+    read_only: 'lecture seule : se change dans le code'
+    schedule: Planning
+    target: Cible
+    parameters: Paramètres
+    runs: Lance
+    id: Id du job
+    overlap: Chevauchement
+    missed: Runs manqués
+    max_duration: Durée max
+    transport: Tourne sur
+    inline: le worker scheduler (tâche de Headway)
+    none: aucun
+    next: '%count% prochains runs'
+    no_next: aucun run prévu
+    history: Historique
+    history_sub: '%count% derniers runs'
+    every_execution: toutes les exécutions
+    durations: Durée des derniers runs
+    durations_foot: 'barres : durée de chaque run, la plus longue ou la durée max en haut'
+    no_history: Ce job n'a pas encore tourné.
+executions:
+    title: Exécutions
+    crumb: exécutions
+    sub: '%count% affichées · %days% dernier(s) jour(s)'
+    filter:
+        period: période
+        status: statut
+        job: job
+    period:
+        1: 24 heures
+        7: 7 jours
+        30: 30 jours
+    any: tous
+    show_frequent: afficher les succès des jobs lancés toutes les 5 min ou plus souvent
+    apply: Appliquer
+    empty: Aucune exécution ne correspond.
+    foot_quiet: 'les succès des jobs fréquents sont masqués'
+    foot_all: toutes les exécutions
+    limit: 200 au plus, les plus récentes d'abord
+execution:
+    title: 'Exécution %id%'
+    sub: 'exécution %id%'
+    worker: 'worker %worker%'
+    run_again: Relancer
+    open_job: Ouvrir le job
+    exit_code: Code de sortie
+    error: Erreur
+    details: Détails
+    class: Classe
+    message: Message
+    started_work: A lancé
+    nothing_started: rien dans un autre produit
+    missed: Manqués
+    overran: a dépassé sa durée max
+    output: Sortie
+    output_sub: les dernières lignes
+    copy: Copier
+    copied: Copié
+    no_output: Aucune sortie enregistrée.
+today:
+    title: Aujourd'hui
+    crumb: aujourd'hui
+    day:
+        '-1': Hier
+        '0': Aujourd'hui
+        '1': Demain
+    segment:
+        '-1': hier
+        '0': aujourd'hui
+        '1': demain
+    choose_day: Jour
+    now: 'il est %time%'
+    timeline: Frise
+    timeline_sub: les runs passés en barres, les prochains en traits
+    legend:
+        warning: manqué · trop long
+    frequent: toutes les 5 min ou plus souvent
+    empty: Rien n'a tourné ni ne tourne ce jour-là.
+    foot: les jobs lancés toutes les 5 min ou plus souvent forment une bande ; leurs échecs restent des barres
+health:
+    title: Santé
+    crumb: santé
+    sub: '%count% checks · %warnings% alertes · %criticals% critiques'
+    check:
+        scheduler_worker: worker scheduler
+        job_transport: transport des jobs
+        failed: runs échoués
+        missed: runs manqués
+        paused: jobs en pause
+    status:
+        ok: ok
+        info: info
+        warning: alerte
+        critical: critique
+job_new:
+    title: Planifier une cible
+    crumb: planifier une cible
+    sub: on ne planifie que ce qu'un produit ou l'application expose · pas de ligne de commande
+    no_targets: 'Aucun produit installé ne propose de cible planifiable. Fluxx expose ses workflows dès que sevj/switchyard-contracts est installé.'
+    job: Job
+    target: Cible
+    target_help: ce que les produits installés et l'application permettent de lancer
+    name: Nom
+    name_help: 'minuscules, chiffres, « _ », « . » et « - » ; le même nom modifie le job'
+    parameters: 'Paramètres de %target%'
+    schedule: Planning
+    schedule_help: 'une expression cron (« 0 6 * * * ») ou un intervalle (« 2 minutes »)'
+    overlap_help: 'sauter : pas de nouveau run tant que le précédent, ou ce qu''il a lancé, tourne encore'
+    missed_help: quand le worker scheduler était arrêté
+    max_help: en secondes ; au-delà, le run est signalé trop long
+    timezone: Fuseau horaire
+    save: Enregistrer le job
+    cancel: Annuler

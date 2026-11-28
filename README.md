@@ -10,8 +10,8 @@ It is the scheduler of the [Switchyard](https://github.com/sevj/switchyard) suit
 
 Requires PHP 8.4, Symfony 7.4 or 8.x, and a database reachable through Doctrine DBAL.
 
-**Status: in development.** The core works from the console: the application's schedules, the
-products' maintenance tasks and jobs on schedulable targets. The back office screens come next. The design is in
+**Status: in development.** The application's schedules, the products' maintenance tasks, jobs on
+schedulable targets, and the back office screens work. Not released yet. The design is in
 [docs/design/headway.md](https://github.com/sevj/switchyard/blob/main/docs/design/headway.md) of the
 Switchyard repository.
 
@@ -105,6 +105,33 @@ Through [switchyard-contracts](https://github.com/sevj/switchyard-contracts), in
   picks up a new or changed job within seconds.
 
 Services implementing these interfaces in the application are picked up too (autoconfiguration).
+
+## Back office
+
+The screens live in the Switchyard back office ([switchyard-kit](https://github.com/sevj/switchyard-kit)),
+under `/switchyard/headway`: **Jobs** (every job, failing and missed first, with its last runs),
+a job's page (definition, next runs, history, run now, pause and resume), **Today** (the day as a
+timeline), **Executions** (with output and error) and **Health**. Jobs on targets are created and
+changed there too.
+
+Import the routes, with Twig and the kit's bundles enabled:
+
+```yaml
+# config/routes/headway.yaml
+headway:
+    resource: '@HeadwayBundle/config/routes.php'
+```
+
+Protect `/switchyard` with the host's firewall. With the Security component, the screens check three
+permissions, granted from the suite roles:
+
+| Permission | Roles | Allows |
+|---|---|---|
+| view | `ROLE_HEADWAY_VIEWER`, `ROLE_HEADWAY_OPERATOR`, `ROLE_SWITCHYARD_ADMIN` | every screen |
+| operate | `ROLE_HEADWAY_OPERATOR`, `ROLE_SWITCHYARD_ADMIN` | run now, pause, resume |
+| admin | `ROLE_SWITCHYARD_ADMIN` | create, change and delete jobs on targets |
+
+Without the Security component, the firewall alone decides.
 
 ## Configuration
 

@@ -1,0 +1,14 @@
+{% trans_default_domain 'headway' %}
+{%- if execution.status.value == 'missed' and execution.missedCount > 1 -%}
+{{ 'outcome.missed_group'|trans({'%count%': execution.missedCount, '%until%': execution.missedUntil|date('H:i')}) }} · {{ execution.note }}
+{%- elseif execution.startedRef -%}
+{{ 'outcome.started'|trans({'%ref%': execution.startedRef}) }}{% if execution.errorMessage %} · {{ execution.errorMessage|sy_truncate(120) }}{% endif %}
+{%- elseif execution.errorMessage -%}
+{{ execution.errorClass ? execution.errorClass ~ ' · ' : '' }}{{ execution.errorMessage|sy_truncate(140) }}
+{%- elseif execution.note -%}
+<span class="sy-mu">{{ execution.note }}</span>
+{%- elseif execution.output -%}
+{{ execution.output|split("\n")|last|sy_truncate(140) }}
+{%- else -%}
+<span class="sy-mu">—</span>
+{%- endif -%}

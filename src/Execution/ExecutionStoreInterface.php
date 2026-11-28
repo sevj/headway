@@ -49,6 +49,23 @@ interface ExecutionStoreInterface
     public function recent(?string $jobId = null, int $limit = 50): array;
 
     /**
+     * Executions scheduled from $from (included) to $to (excluded), oldest first.
+     *
+     * @return list<Execution>
+     */
+    public function between(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
+
+    /**
+     * The newest executions scheduled since $since, optionally of one status or one job, leaving out the
+     * successful runs of the jobs listed in $quietJobs.
+     *
+     * @param list<string> $quietJobs
+     *
+     * @return list<Execution>
+     */
+    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50): array;
+
+    /**
      * Queued executions that no worker started since $before.
      *
      * @return list<Execution>

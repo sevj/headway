@@ -1,0 +1,42 @@
+{% extends '@Headway/layout.html.twig' %}
+{% trans_default_domain 'headway' %}
+{% import '@Headway/_macros.html.twig' as hw %}
+
+{% block title %}{{ 'executions.title'|trans }}{% endblock %}
+{% block crumbs %}<a href="{{ path('headway_jobs') }}">headway</a> <span class="slash">/</span> <span class="here">{{ 'executions.crumb'|trans }}</span>{% endblock %}
+
+{% block body %}
+<div class="sy-head">
+<div><h1>{{ 'executions.title'|trans }}</h1><div class="sub">{{ 'executions.sub'|trans({'%count%': executions|length, '%days%': days}) }}</div></div>
+</div>
+
+<form class="sy-filters" method="get" action="{{ path('headway_executions') }}">
+<label class="sy-flt{{ days > 1 ? ' on' : '' }}">{{ 'executions.filter.period'|trans }} <select name="days" data-autosubmit>{% for value in [1, 7, 30] %}<option value="{{ value }}"{{ value == days ? ' selected' : '' }}>{{ ('executions.period.' ~ value)|trans }}</option>{% endfor %}</select></label>
+<label class="sy-flt{{ status ? ' on' : '' }}">{{ 'executions.filter.status'|trans }} <select name="status" data-autosubmit><option value="">{{ 'executions.any'|trans }}</option>{% for case in statuses %}<option value="{{ case.value }}"{{ status and case.value == status.value ? ' selected' : '' }}>{{ ('status.' ~ case.value)|trans }}</option>{% endfor %}</select></label>
+<label class="sy-flt{{ job ? ' on' : '' }}">{{ 'executions.filter.job'|trans }} <select name="job" data-autosubmit><option value="">{{ 'executions.any'|trans }}</option>{% for candidate in jobs %}<option value="{{ candidate.id }}"{{ candidate.id == job ? ' selected' : '' }}>{{ candidate.label }}</option>{% endfor %}</select></label>
+<label class="sy-switch" style="margin-left: auto; font: 12px var(--sy-mono); color: var(--sy-muted)"><input type="checkbox" name="all" value="1"{{ all ? ' checked' : '' }} data-autosubmit> {{ 'executions.show_frequent'|trans }}</label>
+<noscript><button class="sy-btn sm" type="submit">{{ 'executions.apply'|trans }}</button></noscript>
+</form>
+
+<section class="sy-panel">
+<div class="sy-table-wrap">
+<div class="sy-table" role="table" style="--cols: 130px minmax(190px, 1.2fr) 160px 100px 90px 170px minmax(220px, 1fr); --min: 1080px">
+<div class="sy-tr head" role="row"><span role="columnheader">{{ 'col.scheduled'|trans }}</span><span role="columnheader">{{ 'col.job'|trans }}</span><span role="columnheader">{{ 'col.status'|trans }}</span><span role="columnheader">{{ 'col.started'|trans }}</span><span role="columnheader" class="r">{{ 'col.duration'|trans }}</span><span role="columnheader">{{ 'col.trigger'|trans }}</span><span role="columnheader">{{ 'col.outcome'|trans }}</span></div>
+{% for execution in executions %}
+<a class="sy-tr{{ execution.status.value == 'failed' ? ' bad' : (execution.status.value in ['missed', 'too_long'] ? ' warn' : '') }}" role="row" href="{{ path('headway_execution', {id: execution.id}) }}" data-search-text="{{ execution.jobId }}">
+<span role="cell"><span class="sy-cell-label">{{ 'col.scheduled'|trans }}</span>{{ execution.scheduledAt|date(days > 1 ? 'm-d H:i' : 'H:i:s') }}</span>
+<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'col.job'|trans }}</span><span class="strong">{{ labels[execution.jobId] ?? execution.jobId }}</span><small>{{ execution.jobId }}</small></span>
+<span role="cell"><span class="sy-cell-label">{{ 'col.status'|trans }}</span>{{ hw.badge(execution.status) }}</span>
+<span role="cell"><span class="sy-cell-label">{{ 'col.started'|trans }}</span>{{ execution.startedAt ? execution.startedAt|date('H:i:s') : '—' }}</span>
+<span role="cell" class="r"><span class="sy-cell-label">{{ 'col.duration'|trans }}</span>{{ hw.duration(execution.durationMs) }}</span>
+<span role="cell"><span class="sy-cell-label">{{ 'col.trigger'|trans }}</span>{{ hw.trigger(execution) }}</span>
+<span role="cell"><span class="sy-cell-label">{{ 'col.outcome'|trans }}</span><span style="white-space: normal">{% include '@Headway/_outcome.html.twig' %}</span></span>
+</a>
+{% else %}
+<div class="sy-empty">{{ 'executions.empty'|trans }}</div>
+{% endfor %}
+</div>
+</div>
+<div class="sy-foot"><span>{{ all ? 'executions.foot_all'|trans : 'executions.foot_quiet'|trans }}</span><span>{{ 'executions.limit'|trans }}</span></div>
+</section>
+{% endblock %}

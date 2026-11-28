@@ -1,0 +1,5 @@
+{% extends '@SwitchyardKit/shell.html.twig' %}
+{% trans_default_domain 'headway' %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ sy_asset('headway', 'headway.css') }}">
+{% endblock %}
+{% block search_placeholder %}{{ 'search.placeholder'|trans }}{% endblock %}

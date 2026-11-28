@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Headway\Execution\Doctrine;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Types\Types;
@@ -227,6 +228,39 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             ->setMaxResults($limit);
         if (null !== $jobId) {
             $query->where('job_id = :job')->setParameter('job', $jobId);
+        }
+
+        return array_values(array_map($this->hydrate(...), $query->fetchAllAssociative()));
+    }
+
+    public function between(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        return array_map($this->hydrate(...), $this->connection->fetchAllAssociative(
+            \sprintf('SELECT * FROM %s WHERE scheduled_at >= ? AND scheduled_at < ? ORDER BY scheduled_at, id', $this->executions),
+            [$this->time($from), $this->time($to)],
+        ));
+    }
+
+    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50): array
+    {
+        $query = $this->connection->createQueryBuilder()
+            ->select('*')
+            ->from($this->executions)
+            ->where('scheduled_at >= :since')
+            ->setParameter('since', $this->time($since))
+            ->orderBy('scheduled_at', 'DESC')
+            ->addOrderBy('id', 'DESC')
+            ->setMaxResults($limit);
+        if (null !== $status) {
+            $query->andWhere('status = :status')->setParameter('status', $status->value);
+        }
+        if (null !== $jobId) {
+            $query->andWhere('job_id = :job')->setParameter('job', $jobId);
+        }
+        if ([] !== $quietJobs) {
+            $query->andWhere('NOT (status = :succeeded AND job_id IN (:quiet))')
+                ->setParameter('succeeded', ExecutionStatus::Succeeded->value)
+                ->setParameter('quiet', $quietJobs, ArrayParameterType::STRING);
         }
 
         return array_values(array_map($this->hydrate(...), $query->fetchAllAssociative()));
