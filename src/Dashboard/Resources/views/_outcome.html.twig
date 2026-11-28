@@ -1,12 +1,13 @@
 {% trans_default_domain 'headway' %}
+{% import '@Headway/_macros.html.twig' as hw %}
 {%- if execution.status.value == 'missed' and execution.missedCount > 1 -%}
-{{ 'outcome.missed_group'|trans({'%count%': execution.missedCount, '%until%': execution.missedUntil|date('H:i')}) }} · {{ execution.note }}
+{{ 'outcome.missed_group'|trans({'%count%': execution.missedCount, '%until%': execution.missedUntil|date('H:i')}) }}{% if execution.note %} · {{ hw.note(execution.note) }}{% endif %}
 {%- elseif execution.startedRef -%}
-{{ 'outcome.started'|trans({'%ref%': execution.startedRef}) }}{% if execution.errorMessage %} · {{ execution.errorMessage|sy_truncate(120) }}{% endif %}
+{{ 'outcome.started'|trans({'%ref%': execution.startedRef}) }}{% if execution.note %} · {{ hw.note(execution.note) }}{% endif %}
 {%- elseif execution.errorMessage -%}
 {{ execution.errorClass ? execution.errorClass ~ ' · ' : '' }}{{ execution.errorMessage|sy_truncate(140) }}
 {%- elseif execution.note -%}
-<span class="sy-mu">{{ execution.note }}</span>
+<span class="sy-mu">{{ hw.note(execution.note) }}</span>
 {%- elseif execution.output -%}
 {{ execution.output|split("\n")|last|sy_truncate(140) }}
 {%- else -%}

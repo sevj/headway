@@ -84,13 +84,20 @@ final readonly class DashboardController
             }
         }
 
+        $error = 'job_new.error.target';
         try {
             if (null === $this->targets->find(self::text($values, 'target'))) {
-                throw new \InvalidArgumentException('Choose a target.');
+                throw new \InvalidArgumentException();
             }
-            $schedule = self::text($values, 'schedule');
+            $error = 'job_new.error.timezone';
             $timezone = self::text($values, 'timezone') ?: null;
+            if (null !== $timezone) {
+                new \DateTimeZone($timezone);
+            }
+            $error = 'job_new.error.schedule';
+            $schedule = self::text($values, 'schedule');
             ScheduleExpression::recurring($schedule, new CallbackMessageProvider(static fn (): array => []), $timezone)->getTrigger()->getNextRunDate(new \DateTimeImmutable());
+            $error = 'job_new.error.name';
             $maxDuration = self::text($values, 'max_duration');
             $job = new TargetJob(
                 self::text($values, 'name'),
@@ -101,8 +108,8 @@ final readonly class DashboardController
                 $timezone,
                 $this->access->operator(),
             );
-        } catch (\Throwable $error) {
-            return $this->render('job_new.html.twig', ['targets' => $this->targets->targets(), 'values' => $values, 'error' => $error->getMessage()], 422);
+        } catch (\Throwable) {
+            return $this->render('job_new.html.twig', ['targets' => $this->targets->targets(), 'values' => $values, 'error' => $error], 422);
         }
 
         $this->targetJobs->saveTargetJob($job);

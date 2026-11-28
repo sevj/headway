@@ -59,6 +59,15 @@ col:
     trigger: Trigger
     job: Job
     started: Started
+note:
+    worker_down: the scheduler worker was not running
+    not_picked_up: 'no worker took it from the queue within %value% s'
+    started_late: 'started late: it was recorded as missed while it waited in the queue'
+    overlap: the previous run was still going
+    paused_while_queued: the job was paused while this run waited in the queue
+    target_failed: '%value% failed'
+    target_cancelled: '%value% was cancelled'
+    target_unknown: 'no installed product knows %value% any more'
 outcome:
     missed_group: '%count% runs missed, until %until%'
     started: 'started %ref%'
@@ -191,6 +200,15 @@ health:
         failed: failed runs
         missed: missed runs
         paused: paused jobs
+    detail:
+        worker_silent: '{1} No scheduler worker reads %schedules%: every job of it is missed. Run "%command%".|]1,Inf[ No scheduler worker reads %schedules%: every job of them is missed. Run "%command%".'
+        worker_ticking: 'Ticking: %schedules%'
+        transport_ok: Every run sent to the job transport was picked up.
+        transport_stuck: '{1} 1 run waited more than %grace% s for a worker (%job%). Is a worker consuming the job transport?|]1,Inf[ %count% runs waited more than %grace% s for a worker, the oldest for %job%. Is a worker consuming the job transport?'
+        failed: '{0} No failed runs in the last 24 h.|{1} 1 failed run in the last 24 h.|]1,Inf[ %count% failed runs in the last 24 h.'
+        missed: '{0} No missed runs in the last 24 h.|{1} 1 missed run in the last 24 h.|]1,Inf[ %count% missed runs in the last 24 h.'
+        paused_none: 'No job paused for more than %days% days.'
+        paused_long: 'Paused for more than %days% days: %jobs%.'
     status:
         ok: ok
         info: info
@@ -215,3 +233,8 @@ job_new:
     timezone: Timezone
     save: Save the job
     cancel: Cancel
+    error:
+        target: Choose a target that an installed product offers.
+        timezone: This timezone does not exist.
+        schedule: 'This schedule is neither a cron expression ("0 6 * * *") nor an interval ("2 minutes").'
+        name: 'A name is lower-case letters, digits, "_", "." and "-".'

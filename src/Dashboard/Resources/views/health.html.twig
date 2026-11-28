@@ -14,7 +14,7 @@
 <div class="sy-checks">
 {% for check in checks %}
 {% set tone = check.status == 'critical' ? 'bad' : check.status %}
-<div class="sy-check-row{{ tone in ['bad', 'warning'] ? ' ' ~ tone : '' }}"><span class="sy-dot {{ tone }}"></span><span class="n">{{ ('health.check.' ~ check.id)|trans }}</span><span>{{ check.detail }}</span><span class="t sy-mu">{{ ('health.status.' ~ check.status)|trans }}</span></div>
+<div class="sy-check-row{{ tone in ['bad', 'warning'] ? ' ' ~ tone : '' }}"><span class="sy-dot {{ tone }}"></span><span class="n">{{ ('health.check.' ~ check.id)|trans }}</span><span>{{ check.message ? check.message|trans(check.params) : check.detail }}</span><span class="t sy-mu">{{ ('health.status.' ~ check.status)|trans }}</span></div>
 {% endfor %}
 </div>
 </section>

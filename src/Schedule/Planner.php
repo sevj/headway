@@ -6,6 +6,7 @@ namespace Headway\Schedule;
 
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
+use Headway\Execution\Note;
 use Headway\Execution\Trigger;
 use Headway\Job\Job;
 use Headway\Job\MissedRunPolicy;
@@ -59,7 +60,7 @@ final class Planner
             $policy = $this->policies->for($job->id)->missed;
             $last = null === $context->nextTriggerAt || $context->nextTriggerAt >= $now->modify(\sprintf('-%d seconds', $this->grace));
             if (MissedRunPolicy::Skip === $policy || (MissedRunPolicy::RunOnce === $policy && !$last)) {
-                $this->executions->recordMissed($job->id, $job->schedule, $context->triggeredAt, $previous, 'the scheduler worker was not running');
+                $this->executions->recordMissed($job->id, $job->schedule, $context->triggeredAt, $previous, Note::WORKER_DOWN);
 
                 return;
             }

@@ -56,22 +56,24 @@ final readonly class HealthChecks
         }
 
         if ([] !== $silent) {
+            $command = 'messenger:consume '.implode(' ', array_map(static fn (string $name): string => 'scheduler_'.$name, $this->catalog->names()));
+
             return new HealthCheck('scheduler_worker', 'Scheduler worker', HealthCheck::CRITICAL, \sprintf(
-                'No scheduler worker reads %s: every job of %s is missed. Run "messenger:consume %s".',
+                'No scheduler worker reads %s: every job of %s is missed. Run "%s".',
                 implode(', ', $silent),
                 1 === \count($silent) ? 'it' : 'them',
-                implode(' ', array_map(static fn (string $name): string => 'scheduler_'.$name, $this->catalog->names())),
-            ));
+                $command,
+            ), 'health.detail.worker_silent', ['%schedules%' => implode(', ', $silent), '%count%' => \count($silent), '%command%' => $command]);
         }
 
-        return new HealthCheck('scheduler_worker', 'Scheduler worker', HealthCheck::OK, 'Ticking: '.implode(', ', $alive));
+        return new HealthCheck('scheduler_worker', 'Scheduler worker', HealthCheck::OK, 'Ticking: '.implode(', ', $alive), 'health.detail.worker_ticking', ['%schedules%' => implode(', ', $alive)]);
     }
 
     private function queue(): HealthCheck
     {
         $stuck = $this->executions->queuedBefore($this->clock->now()->modify(\sprintf('-%d seconds', $this->grace)));
         if ([] === $stuck) {
-            return new HealthCheck('job_transport', 'Job transport', HealthCheck::OK, 'Every run sent to the job transport was picked up.');
+            return new HealthCheck('job_transport', 'Job transport', HealthCheck::OK, 'Every run sent to the job transport was picked up.', 'health.detail.transport_ok');
         }
 
         return new HealthCheck('job_transport', 'Job transport', HealthCheck::CRITICAL, \sprintf(
@@ -80,7 +82,7 @@ final readonly class HealthChecks
             1 === \count($stuck) ? '' : 's',
             $this->grace,
             $stuck[0]->jobId,
-        ));
+        ), 'health.detail.transport_stuck', ['%count%' => \count($stuck), '%grace%' => $this->grace, '%job%' => $stuck[0]->jobId]);
     }
 
     private function recent(ExecutionStatus $status, string $id, string $label): HealthCheck
@@ -88,8 +90,8 @@ final readonly class HealthChecks
         $count = $this->executions->countByStatus($this->clock->now()->modify('-24 hours'))[$status->value] ?? 0;
 
         return 0 === $count
-            ? new HealthCheck($id, ucfirst($label), HealthCheck::OK, \sprintf('No %s in the last 24 h.', $label))
-            : new HealthCheck($id, ucfirst($label), HealthCheck::WARNING, \sprintf('%d %s in the last 24 h.', $count, 1 === $count ? rtrim($label, 's') : $label));
+            ? new HealthCheck($id, ucfirst($label), HealthCheck::OK, \sprintf('No %s in the last 24 h.', $label), 'health.detail.'.$id, ['%count%' => 0])
+            : new HealthCheck($id, ucfirst($label), HealthCheck::WARNING, \sprintf('%d %s in the last 24 h.', $count, 1 === $count ? rtrim($label, 's') : $label), 'health.detail.'.$id, ['%count%' => $count]);
     }
 
     private function paused(): HealthCheck
@@ -98,7 +100,7 @@ final readonly class HealthChecks
         $long = array_keys(array_filter($this->states->paused(), static fn (array $state): bool => $state['paused_at'] < $limit));
 
         return [] === $long
-            ? new HealthCheck('paused', 'Paused jobs', HealthCheck::OK, \sprintf('No job paused for more than %d days.', $this->pausedDays))
-            : new HealthCheck('paused', 'Paused jobs', HealthCheck::INFO, \sprintf('Paused for more than %d days: %s.', $this->pausedDays, implode(', ', $long)));
+            ? new HealthCheck('paused', 'Paused jobs', HealthCheck::OK, \sprintf('No job paused for more than %d days.', $this->pausedDays), 'health.detail.paused_none', ['%days%' => $this->pausedDays])
+            : new HealthCheck('paused', 'Paused jobs', HealthCheck::INFO, \sprintf('Paused for more than %d days: %s.', $this->pausedDays, implode(', ', $long)), 'health.detail.paused_long', ['%days%' => $this->pausedDays, '%jobs%' => implode(', ', $long)]);
     }
 }

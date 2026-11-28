@@ -10,7 +10,7 @@
 <div><h1>{{ 'job_new.title'|trans }}</h1><div class="sub">{{ 'job_new.sub'|trans }}</div></div>
 </div>
 
-{% if error %}<div class="sy-notice bad"><span class="sy-dot bad"></span><div>{{ error }}</div></div>{% endif %}
+{% if error %}<div class="sy-notice bad"><span class="sy-dot bad"></span><div>{{ error|trans }}</div></div>{% endif %}
 
 {% if targets is empty %}
 <section class="sy-panel"><div class="sy-empty">{{ 'job_new.no_targets'|trans }}</div></section>

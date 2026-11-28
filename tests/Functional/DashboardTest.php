@@ -46,7 +46,7 @@ final class DashboardTest extends WebTestCase
         $failed = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
         $this->storage->start($failed, 'web-1:42');
         $this->storage->finish($failed, new Outcome(false, 1, "connecting to erp\nthe ERP did not answer", 'App\Erp\TimeoutException', 'The ERP did not answer within 240 s'));
-        $this->storage->recordMissed('command:headway:detect', 'headway', new \DateTimeImmutable('2026-11-28 13:00', new \DateTimeZone('UTC')), null, 'the scheduler worker was not running');
+        $this->storage->recordMissed('command:headway:detect', 'headway', new \DateTimeImmutable('2026-11-28 13:00', new \DateTimeZone('UTC')), null, 'worker_down');
         $this->storage->saveTargetJob(new TargetJob('sync_2min', 'fake.workflow.sync', '2 minutes', ['channel' => 'shopify'], new Policies(), null, 'admin@demo.test'));
 
         $jobs = $this->page('/switchyard/headway/jobs');
@@ -90,6 +90,13 @@ final class DashboardTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Planifier une cible', (string) $this->browser->getResponse()->getContent());
+
+        $this->browser->request('GET', '/switchyard/headway/health', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
+        self::assertStringContainsString('Aucun worker scheduler ne lit', (string) $this->browser->getResponse()->getContent());
+
+        $this->storage->recordMissed('command:headway:detect', 'headway', new \DateTimeImmutable('2026-11-28 13:00', new \DateTimeZone('UTC')), null, 'worker_down');
+        $this->browser->request('GET', '/switchyard/headway/executions', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
+        self::assertStringContainsString('le worker scheduler ne tournait pas', (string) $this->browser->getResponse()->getContent());
     }
 
     public function testAnOperatorPausesRunsAndResumesAJob(): void

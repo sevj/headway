@@ -9,6 +9,8 @@
 
 {% macro source(job) %}<span class="sy-chip">{{ ('source.' ~ job.source.value)|trans({}, 'headway') }}</span>{% endmacro %}
 
+{% macro note(note) %}{% set parts = note|split('|', 2) %}{{ ('note.' ~ parts[0])|trans({'%value%': parts[1] ?? ''}, 'headway') }}{% endmacro %}
+
 {% macro words(words) %}{{ words.key|trans(words.params, 'headway') }}{% endmacro %}
 
 {% macro duration(ms) %}{% apply spaceless %}

@@ -13,6 +13,7 @@ final readonly class Outcome
         public ?string $errorClass = null,
         public ?string $errorMessage = null,
         public ?string $started = null,
+        public ?string $note = null,
     ) {
     }
 

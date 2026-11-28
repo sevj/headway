@@ -12,6 +12,7 @@ use Headway\Execution\Execution;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
+use Headway\Execution\Note;
 use Headway\Execution\Outcome;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
@@ -76,7 +77,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
                 'status' => ExecutionStatus::Running->value,
                 'started_at' => $this->time($this->clock->now()),
                 'worker' => mb_substr($worker, 0, 190),
-                'note' => 'started late: it was recorded as missed while it waited in the queue',
+                'note' => Note::STARTED_LATE,
             ], ['id' => $executionId, 'status' => ExecutionStatus::Missed->value, 'missed_count' => 0]);
     }
 
@@ -94,6 +95,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             'output' => $outcome->output,
             'error_class' => null === $outcome->errorClass ? null : mb_substr($outcome->errorClass, 0, 255),
             'error_message' => $outcome->errorMessage,
+            ...(null === $outcome->note ? [] : ['note' => $outcome->note]),
         ], ['id' => $executionId]);
     }
 

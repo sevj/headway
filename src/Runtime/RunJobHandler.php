@@ -6,6 +6,7 @@ namespace Headway\Runtime;
 
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
+use Headway\Execution\Note;
 use Headway\Execution\Outcome;
 use Headway\Execution\Trigger;
 use Headway\Execution\WorkerName;
@@ -50,7 +51,7 @@ final readonly class RunJobHandler
         [$job, $message] = $entry;
 
         if (Trigger::Manual->value !== $run->trigger && $this->states->isPaused($job->id)) {
-            $this->executions->cancel($run->executionId, 'the job was paused while this run waited in the queue');
+            $this->executions->cancel($run->executionId, Note::PAUSED_WHILE_QUEUED);
 
             return;
         }
@@ -97,7 +98,7 @@ final readonly class RunJobHandler
             return;
         }
 
-        $this->executions->skipOverlap($run->executionId, 'the previous run was still going');
+        $this->executions->skipOverlap($run->executionId, Note::OVERLAP);
     }
 
     /**

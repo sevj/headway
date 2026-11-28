@@ -59,6 +59,15 @@ col:
     trigger: Déclencheur
     job: Job
     started: Démarré
+note:
+    worker_down: le worker scheduler ne tournait pas
+    not_picked_up: 'aucun worker ne l''a pris dans la file en %value% s'
+    started_late: 'démarré en retard : marqué manqué pendant qu''il attendait dans la file'
+    overlap: le run précédent tournait encore
+    paused_while_queued: le job a été mis en pause pendant que ce run attendait dans la file
+    target_failed: '%value% a échoué'
+    target_cancelled: '%value% a été annulé'
+    target_unknown: 'plus aucun produit installé ne connaît %value%'
 outcome:
     missed_group: '%count% runs manqués, jusqu''à %until%'
     started: 'a lancé %ref%'
@@ -191,6 +200,15 @@ health:
         failed: runs échoués
         missed: runs manqués
         paused: jobs en pause
+    detail:
+        worker_silent: '{1} Aucun worker scheduler ne lit %schedules% : tous ses jobs sont manqués. Lancez « %command% ».|]1,Inf[ Aucun worker scheduler ne lit %schedules% : tous leurs jobs sont manqués. Lancez « %command% ».'
+        worker_ticking: 'Actif : %schedules%'
+        transport_ok: Chaque run envoyé au transport des jobs a été pris.
+        transport_stuck: '{1} 1 run a attendu un worker plus de %grace% s (%job%). Un worker lit-il le transport des jobs ?|]1,Inf[ %count% runs ont attendu un worker plus de %grace% s, le plus ancien pour %job%. Un worker lit-il le transport des jobs ?'
+        failed: '{0} Aucun run échoué sur les dernières 24 h.|{1} 1 run échoué sur les dernières 24 h.|]1,Inf[ %count% runs échoués sur les dernières 24 h.'
+        missed: '{0} Aucun run manqué sur les dernières 24 h.|{1} 1 run manqué sur les dernières 24 h.|]1,Inf[ %count% runs manqués sur les dernières 24 h.'
+        paused_none: 'Aucun job en pause depuis plus de %days% jours.'
+        paused_long: 'En pause depuis plus de %days% jours : %jobs%.'
     status:
         ok: ok
         info: info
@@ -215,3 +233,8 @@ job_new:
     timezone: Fuseau horaire
     save: Enregistrer le job
     cancel: Annuler
+    error:
+        target: Choisissez une cible qu'un produit installé propose.
+        timezone: Ce fuseau horaire n'existe pas.
+        schedule: 'Ce planning n''est ni une expression cron (« 0 6 * * * ») ni un intervalle (« 2 minutes »).'
+        name: 'Un nom est fait de minuscules, chiffres, « _ », « . » et « - ».'
