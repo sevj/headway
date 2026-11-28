@@ -117,6 +117,21 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         ], ['id' => $executionId]);
     }
 
+    public function cancelByOperator(string $executionId, string $operator): bool
+    {
+        $execution = $this->get($executionId);
+        if (null === $execution || !$execution->isCancellable()) {
+            return false;
+        }
+
+        return 1 === $this->connection->update($this->executions, [
+            'status' => ExecutionStatus::Cancelled->value,
+            'finished_at' => $this->time($this->clock->now()),
+            'operator' => mb_substr($operator, 0, 190),
+            'note' => Note::make(null === $execution->startedRef ? Note::CANCELLED_QUEUED : Note::CANCELLED_FOLLOWING, $operator),
+        ], ['id' => $executionId, 'status' => $execution->status->value]);
+    }
+
     public function attachStarted(string $executionId, string $reference): void
     {
         $this->connection->update($this->executions, ['started_ref' => mb_substr($reference, 0, 255)], ['id' => $executionId]);

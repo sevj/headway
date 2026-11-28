@@ -1,3 +1,8 @@
+live:
+    label: En direct
+    ago: 'il y a %seconds% s'
+    pause: Pause
+    resume: Reprendre
 nav:
     jobs: Jobs
     today: Aujourd'hui
@@ -79,6 +84,8 @@ note:
     paused_while_queued: le job a été mis en pause pendant que ce run attendait dans la file
     target_failed: '%value% a échoué'
     target_cancelled: '%value% a été annulé'
+    cancelled_queued: 'annulé par %value% avant de tourner'
+    cancelled_following: 'annulé par %value% : Headway ne le suit plus, ce qu''il a lancé tourne peut-être encore'
     target_unknown: 'plus aucun produit installé ne connaît %value%'
 outcome:
     missed_group: '%count% runs manqués, jusqu''à %until%'
@@ -164,6 +171,9 @@ executions:
     foot_all: toutes les exécutions
     limit: 200 au plus, les plus récentes d'abord
 execution:
+    cancel: Annuler
+    cancel_queued_confirm: 'Annuler ce run ? Il attend dans la file et ne tournera pas.'
+    cancel_following_confirm: 'Ne plus suivre ce run ? Ce qu''il a lancé dans l''autre produit continue : arrêtez-le là-bas si besoin.'
     title: 'Exécution %id%'
     sub: 'exécution %id%'
     worker: 'worker %worker%'
@@ -200,9 +210,8 @@ today:
     timeline_sub: les runs passés en barres, les prochains en traits
     legend:
         warning: manqué · trop long
-    frequent: toutes les 5 min ou plus souvent
     empty: Rien n'a tourné ni ne tourne ce jour-là.
-    foot: les jobs lancés toutes les 5 min ou plus souvent forment une bande ; leurs échecs restent des barres
+    foot: 'jobs toutes les 15 min ou plus souvent : leurs prochains runs en pointillé ; toutes les 5 min ou plus souvent : leurs succès en bande, leurs échecs restent des barres'
 health:
     title: Santé
     crumb: santé

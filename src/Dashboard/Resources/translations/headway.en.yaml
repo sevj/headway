@@ -1,3 +1,8 @@
+live:
+    label: Live
+    ago: '%seconds% s ago'
+    pause: Pause
+    resume: Resume
 nav:
     jobs: Jobs
     today: Today
@@ -79,6 +84,8 @@ note:
     paused_while_queued: the job was paused while this run waited in the queue
     target_failed: '%value% failed'
     target_cancelled: '%value% was cancelled'
+    cancelled_queued: 'cancelled by %value% before it ran'
+    cancelled_following: 'cancelled by %value%: Headway stopped following it, the work it started may still be going'
     target_unknown: 'no installed product knows %value% any more'
 outcome:
     missed_group: '%count% runs missed, until %until%'
@@ -164,6 +171,9 @@ executions:
     foot_all: every execution
     limit: 200 at most, newest first
 execution:
+    cancel: Cancel
+    cancel_queued_confirm: 'Cancel this run? It waits in the queue and will not run.'
+    cancel_following_confirm: 'Stop following this run? What it started in the other product keeps going: stop it there if needed.'
     title: 'Execution %id%'
     sub: 'execution %id%'
     worker: 'worker %worker%'
@@ -200,9 +210,8 @@ today:
     timeline_sub: past runs as bars, next runs as marks
     legend:
         warning: missed · too long
-    frequent: every 5 min or more often
     empty: Nothing ran or runs this day.
-    foot: jobs that run every 5 min or more often are drawn as a band; their failures still show as bars
+    foot: 'jobs every 15 min or more often: their next runs as a dotted line; every 5 min or more often: their successful runs as a band, their failures still as bars'
 health:
     title: Health
     crumb: health

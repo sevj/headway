@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Headway\Dashboard;
 
 use Headway\Execution\ExecutionStatus;
+use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
@@ -193,6 +194,16 @@ final readonly class DashboardController
         $execution = $this->board->execution($id) ?? throw new NotFoundHttpException(\sprintf('No execution "%s".', $id));
 
         return $this->render('execution.html.twig', ['execution' => $execution, 'job' => $this->catalog->find($execution->jobId), 'can_operate' => $this->access->can(Access::OPERATE)]);
+    }
+
+    #[Route('/executions/{id}/cancel', name: 'headway_execution_cancel', methods: ['POST'])]
+    public function cancel(Request $request, string $id, ExecutionStoreInterface $executions): RedirectResponse
+    {
+        $this->access->require(Access::OPERATE);
+        $this->guard->check($request, 'headway_execution_cancel', $id);
+        $executions->cancelByOperator($id, $this->access->operator());
+
+        return new RedirectResponse($this->urls->generate('headway_execution', ['id' => $id]));
     }
 
     #[Route('/today', name: 'headway_today', methods: ['GET'])]

@@ -34,4 +34,15 @@ final readonly class Execution
         public ?string $startedRef = null,
     ) {
     }
+
+    /**
+     * Whether an operator can cancel it: it waits in the queue, or it follows work started in another
+     * product. A run going on in a worker cannot be stopped from the screens.
+     */
+    public function isCancellable(): bool
+    {
+        return ExecutionStatus::Scheduled === $this->status
+            || (ExecutionStatus::Missed === $this->status && 0 === $this->missedCount && null === $this->startedAt)
+            || (\in_array($this->status, [ExecutionStatus::Running, ExecutionStatus::TooLong], true) && null !== $this->startedRef);
+    }
 }
