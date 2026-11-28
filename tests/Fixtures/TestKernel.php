@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Headway\HeadwayBundle;
 use Headway\Tests\Fixtures\App\Cleanup;
+use Headway\Tests\Fixtures\App\FakeProduct;
 use Headway\Tests\Fixtures\App\ImportCommand;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -91,5 +92,6 @@ final class TestKernel extends Kernel
             ->public();
         $services->set(ImportCommand::class);
         $services->set(Cleanup::class);
+        $services->set(FakeProduct::class);
     }
 }

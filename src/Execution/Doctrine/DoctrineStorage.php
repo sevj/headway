@@ -12,18 +12,25 @@ use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\Outcome;
+use Headway\Execution\TargetJob;
+use Headway\Execution\TargetJobStoreInterface;
 use Headway\Execution\Trigger;
+use Headway\Job\MissedRunPolicy;
+use Headway\Job\OverlapPolicy;
+use Headway\Job\Policies;
+use Headway\Job\PolicySourceInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Uid\Ulid;
 
-final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface
+final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface
 {
     private const string FORMAT = 'Y-m-d H:i:s';
 
     private string $executions;
     private string $overrides;
     private string $heartbeats;
+    private string $jobs;
     private \DateTimeZone $utc;
 
     public function __construct(
@@ -34,6 +41,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         $this->executions = $tablePrefix.'execution';
         $this->overrides = $tablePrefix.'override';
         $this->heartbeats = $tablePrefix.'heartbeat';
+        $this->jobs = $tablePrefix.'job';
         $this->utc = new \DateTimeZone('UTC');
     }
 
@@ -104,6 +112,69 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             'finished_at' => $this->time($this->clock->now()),
             'note' => $note,
         ], ['id' => $executionId]);
+    }
+
+    public function attachStarted(string $executionId, string $reference): void
+    {
+        $this->connection->update($this->executions, ['started_ref' => mb_substr($reference, 0, 255)], ['id' => $executionId]);
+    }
+
+    public function followingStarted(): array
+    {
+        return array_map($this->hydrate(...), $this->connection->fetchAllAssociative(
+            \sprintf('SELECT * FROM %s WHERE status IN (?, ?) AND started_ref IS NOT NULL ORDER BY started_at', $this->executions),
+            [ExecutionStatus::Running->value, ExecutionStatus::TooLong->value],
+        ));
+    }
+
+    public function saveTargetJob(TargetJob $job): void
+    {
+        $values = [
+            'target_id' => $job->targetId,
+            'schedule' => $job->schedule,
+            'parameters' => json_encode($job->parameters, \JSON_THROW_ON_ERROR | \JSON_FORCE_OBJECT),
+            'overlap' => $job->policies->overlap->value,
+            'missed' => $job->policies->missed->value,
+            'max_duration' => $job->policies->maxDuration,
+            'timezone' => $job->timezone,
+            'updated_at' => $this->time($this->clock->now()),
+        ];
+        if (0 === $this->connection->update($this->jobs, $values, ['name' => $job->name])) {
+            $this->connection->insert($this->jobs, ['name' => $job->name, 'created_by' => mb_substr($job->createdBy, 0, 190), 'created_at' => $this->time($this->clock->now()), ...$values]);
+        }
+    }
+
+    public function deleteTargetJob(string $name): bool
+    {
+        return 1 === $this->connection->delete($this->jobs, ['name' => $name]);
+    }
+
+    public function targetJob(string $name): ?TargetJob
+    {
+        $row = $this->connection->fetchAssociative(\sprintf('SELECT * FROM %s WHERE name = ?', $this->jobs), [$name]);
+
+        return false === $row ? null : $this->hydrateTargetJob($row);
+    }
+
+    public function targetJobs(): array
+    {
+        return array_map($this->hydrateTargetJob(...), $this->connection->fetchAllAssociative(\sprintf('SELECT * FROM %s ORDER BY name', $this->jobs)));
+    }
+
+    public function targetJobsVersion(): string
+    {
+        $row = $this->connection->fetchAssociative(\sprintf('SELECT COUNT(*) AS n, MAX(updated_at) AS at FROM %s', $this->jobs)) ?: [];
+
+        return $this->string($row['n'] ?? 0).'@'.$this->string($row['at'] ?? '');
+    }
+
+    public function policiesFor(string $jobId): ?Policies
+    {
+        if (!str_starts_with($jobId, TargetJob::ID_PREFIX)) {
+            return null;
+        }
+
+        return $this->targetJob(substr($jobId, \strlen(TargetJob::ID_PREFIX)))?->policies;
     }
 
     public function recordMissed(string $jobId, string $schedule, \DateTimeImmutable $scheduledAt, ?\DateTimeImmutable $previousOccurrence, string $note): void
@@ -290,6 +361,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         $executions->addColumn('missed_until', Types::STRING, ['length' => 19, 'notnull' => false]);
         $executions->addColumn('parameters', Types::TEXT);
         $executions->addColumn('note', Types::TEXT, ['notnull' => false]);
+        $executions->addColumn('started_ref', Types::STRING, ['length' => 255, 'notnull' => false]);
         $executions->setPrimaryKey(['id']);
         $executions->addIndex(['job_id', 'scheduled_at'], $this->executions.'_by_job');
         $executions->addIndex(['status', 'scheduled_at'], $this->executions.'_by_status');
@@ -307,6 +379,20 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         $heartbeats->addColumn('beat_at', Types::STRING, ['length' => 19]);
         $heartbeats->addColumn('worker', Types::STRING, ['length' => 190]);
         $heartbeats->setPrimaryKey(['schedule_name']);
+
+        $jobs = $schema->createTable($this->jobs);
+        $jobs->addColumn('name', Types::STRING, ['length' => 100]);
+        $jobs->addColumn('target_id', Types::STRING, ['length' => 190]);
+        $jobs->addColumn('schedule', Types::STRING, ['length' => 100]);
+        $jobs->addColumn('parameters', Types::TEXT);
+        $jobs->addColumn('overlap', Types::STRING, ['length' => 10]);
+        $jobs->addColumn('missed', Types::STRING, ['length' => 10]);
+        $jobs->addColumn('max_duration', Types::INTEGER, ['notnull' => false]);
+        $jobs->addColumn('timezone', Types::STRING, ['length' => 64, 'notnull' => false]);
+        $jobs->addColumn('created_by', Types::STRING, ['length' => 190]);
+        $jobs->addColumn('created_at', Types::STRING, ['length' => 19]);
+        $jobs->addColumn('updated_at', Types::STRING, ['length' => 19]);
+        $jobs->setPrimaryKey(['name']);
 
         return $schema;
     }
@@ -407,6 +493,36 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             missedUntil: $this->nullableTime($row['missed_until']),
             parameters: \is_array($parameters) ? array_filter($parameters, \is_string(...), \ARRAY_FILTER_USE_KEY) : [],
             note: $this->nullableString($row['note']),
+            startedRef: $this->nullableString($row['started_ref'] ?? null),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateTargetJob(array $row): TargetJob
+    {
+        $parameters = json_decode($this->string($row['parameters']), true);
+        $clean = [];
+        foreach (\is_array($parameters) ? $parameters : [] as $key => $value) {
+            if (\is_string($key) && (null === $value || \is_scalar($value)) && !\is_float($value)) {
+                $clean[$key] = $value;
+            }
+        }
+
+        return new TargetJob(
+            name: $this->string($row['name']),
+            targetId: $this->string($row['target_id']),
+            schedule: $this->string($row['schedule']),
+            parameters: $clean,
+            policies: new Policies(
+                OverlapPolicy::from($this->string($row['overlap'])),
+                MissedRunPolicy::from($this->string($row['missed'])),
+                $this->nullableInt($row['max_duration']),
+            ),
+            timezone: $this->nullableString($row['timezone']),
+            createdBy: $this->string($row['created_by']),
+            createdAt: $this->nullableTime($row['created_at']),
         );
     }
 }

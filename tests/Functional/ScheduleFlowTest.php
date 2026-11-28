@@ -59,6 +59,7 @@ final class ScheduleFlowTest extends KernelTestCase
             'command:headway:detect',
             'command:headway:prune',
             'service:'.Cleanup::class.'::purge',
+            'task:fake.prune',
         ], $ids);
     }
 
@@ -100,7 +101,7 @@ final class ScheduleFlowTest extends KernelTestCase
         self::assertSame([], $this->scheduled($scheduler), 'nothing is sent to the job transport');
         $detect = $this->storage()->lastOf('command:headway:detect');
         self::assertSame(ExecutionStatus::Succeeded, $detect?->status);
-        self::assertSame('0 missed, 0 too long.', $detect->output);
+        self::assertSame('0 missed, 0 too long, 0 followed to their end.', $detect->output);
     }
 
     public function testAFailingCommandKeepsItsOutputAndExitCode(): void

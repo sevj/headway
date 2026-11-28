@@ -12,7 +12,13 @@ final readonly class Outcome
         public ?string $output = null,
         public ?string $errorClass = null,
         public ?string $errorMessage = null,
+        public ?string $started = null,
     ) {
+    }
+
+    public static function started(string $reference): self
+    {
+        return new self(true, started: $reference);
     }
 
     public static function failure(\Throwable $error, ?int $exitCode = null, ?string $output = null): self

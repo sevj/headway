@@ -23,7 +23,7 @@ final readonly class DetectCommand
     public function __invoke(SymfonyStyle $io): int
     {
         $found = $this->detector->detect();
-        $io->writeln(\sprintf('%d missed, %d too long.', $found['missed'], $found['too_long']));
+        $io->writeln(\sprintf('%d missed, %d too long, %d followed to their end.', $found['missed'], $found['too_long'], $found['ended']));
 
         return Command::SUCCESS;
     }

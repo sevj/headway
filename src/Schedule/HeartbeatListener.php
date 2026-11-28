@@ -10,7 +10,8 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 
 /**
- * Records that the scheduler worker is alive, for each schedule it reads.
+ * Records that the scheduler worker is alive, for each schedule it reads, and reloads the jobs created
+ * while it runs.
  *
  * @internal
  */
@@ -19,13 +20,15 @@ final class HeartbeatListener
     private ?\DateTimeImmutable $last = null;
 
     /**
-     * @param list<string> $schedules
+     * @param list<string>                    $schedules
+     * @param iterable<HostScheduleDecorator> $refreshable
      */
     public function __construct(
         private readonly JobStateStoreInterface $states,
         private readonly ClockInterface $clock,
         private readonly array $schedules,
         private readonly int $every = 10,
+        private readonly iterable $refreshable = [],
     ) {
     }
 
@@ -51,6 +54,9 @@ final class HeartbeatListener
         $worker = WorkerName::current();
         foreach ($read as $schedule) {
             $this->states->beat($schedule, $worker);
+        }
+        foreach ($this->refreshable as $decorator) {
+            $decorator->refresh();
         }
     }
 }

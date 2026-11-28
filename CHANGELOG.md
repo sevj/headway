@@ -27,6 +27,13 @@ of `README.md` for the definition of the public API.
 - Commands: `headway:setup`, `headway:list`, `headway:run`, `headway:pause`, `headway:resume`,
   `headway:next`, `headway:health`, `headway:detect`, `headway:prune`.
 
+- The maintenance tasks the installed Switchyard products declare (switchyard-contracts'
+  `RecurringTaskProviderInterface`) run in Headway's schedule; `headway.product_tasks` turns one on or
+  off or reschedules it.
+- Jobs on schedulable targets (`SchedulableTargetProviderInterface`, Fluxx workflows for instance):
+  `headway:targets`, `headway:schedule`, `headway:unschedule`. Such a job stays running until the work
+  it started ends, and its overlap policy holds until then. A running scheduler worker reloads them.
+
 ### Upgrade notes
 - Create the tables with `bin/console headway:setup`, or put the output of
   `headway:setup --dump-sql` in a migration.

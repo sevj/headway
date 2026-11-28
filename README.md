@@ -10,8 +10,8 @@ It is the scheduler of the [Switchyard](https://github.com/sevj/switchyard) suit
 
 Requires PHP 8.4, Symfony 7.4 or 8.x, and a database reachable through Doctrine DBAL.
 
-**Status: in development.** The core works from the console. The back office screens, the suite's
-maintenance tasks and the jobs created from the screens come next. The design is in
+**Status: in development.** The core works from the console: the application's schedules, the
+products' maintenance tasks and jobs on schedulable targets. The back office screens come next. The design is in
 [docs/design/headway.md](https://github.com/sevj/switchyard/blob/main/docs/design/headway.md) of the
 Switchyard repository.
 
@@ -84,6 +84,28 @@ of the application with the same scheduler worker.
   worker sends runs, and locks each job to prevent overlapping runs. With several servers, use a
   lock store they share (Redis, database), not `flock` or `semaphore`.
 
+## The other Switchyard products
+
+Through [switchyard-contracts](https://github.com/sevj/switchyard-contracts), installed with Headway:
+
+- **Maintenance tasks.** A product that declares its recurring tasks (`RecurringTaskProviderInterface`)
+  gets them run by Headway, without a crontab. With Fluxx: self-heal every 5 minutes, pruning at night,
+  the daily recap, and the Observer push when it is configured. Turn one off or reschedule it under
+  `headway.product_tasks`.
+- **Schedulable targets.** What a product lets operators schedule (`SchedulableTargetProviderInterface`),
+  for instance every Fluxx workflow, becomes a job with `headway:schedule`:
+
+  ```
+  bin/console headway:targets
+  bin/console headway:schedule catalog_sync_2min fluxx.workflow.catalog_sync "2 minutes" --param=channel=shopify
+  ```
+
+  The workflow starts with the trigger `headway`, its run page shows which execution started it, and
+  the execution stays running until the run ends, then takes its outcome. A running scheduler worker
+  picks up a new or changed job within seconds.
+
+Services implementing these interfaces in the application are picked up too (autoconfiguration).
+
 ## Configuration
 
 ```yaml
@@ -101,6 +123,8 @@ headway:
         overlap: skip                # skip, wait or allow
         missed: run_once             # skip, run_once or run_all
         max_duration: ~              # seconds; a run past it is flagged too long
+    product_tasks:                   # the products' maintenance tasks, keyed by task id
+        'fluxx.observer_push': { enabled: true, schedule: '*/10 * * * *' }
     jobs:                            # policies of one job, keyed by its id (see headway:list)
         'command:app:import-prices --source=erp': { overlap: wait, max_duration: 600 }
 ```
@@ -109,7 +133,7 @@ headway:
 
 A job's id comes from what it runs, so it survives a change of schedule:
 `command:<command line>` for a console command, `service:<service id>::<method>` for a service
-method. Changing the command's arguments changes the id, and the job's history starts again.
+method, `task:<task id>` for a product's maintenance task, `screen:<name>` for a job on a target. Changing the command's arguments changes the id, and the job's history starts again.
 
 ### Policies
 
@@ -130,6 +154,9 @@ Consecutive missed runs of a job are recorded as one execution with their count.
 | `headway:pause <job>` / `headway:resume <job>` | a paused job's scheduled runs are skipped |
 | `headway:next <job> --count=10` | the next run times |
 | `headway:health` | the health checks; exits with 1 when one is critical |
+| `headway:targets` | what the installed products let you schedule |
+| `headway:schedule <name> <target> <schedule> [--param=k=v] [--overlap] [--missed] [--max-duration] [--timezone]` | create or change a job on a target |
+| `headway:unschedule <name>` | delete a job on a target; its history is kept |
 | `headway:setup [--dump-sql]` | create or update the tables |
 | `headway:detect`, `headway:prune` | Headway's own tasks, run every minute and every night by its schedule |
 

@@ -31,6 +31,7 @@ final readonly class Execution
         public ?\DateTimeImmutable $missedUntil = null,
         public array $parameters = [],
         public ?string $note = null,
+        public ?string $startedRef = null,
     ) {
     }
 }

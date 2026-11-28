@@ -67,10 +67,20 @@ final readonly class RunJobHandler
         }
 
         try {
+            if (OverlapPolicy::Allow !== $policies->overlap && $this->stillFollowing($job->id)) {
+                $this->overlapping($run, $policies->overlap, [] === $job->transports ? [$this->transport] : $job->transports);
+
+                return;
+            }
             if (!$this->executions->start($run->executionId, WorkerName::current())) {
                 return;
             }
-            $this->executions->finish($run->executionId, $this->runner->run($job->schedule, $message, $run->scheduledAt));
+            $outcome = $this->runner->run($run->executionId, $job->schedule, $message, $run->scheduledAt, $run->parameters);
+            if (null !== $outcome->started) {
+                $this->executions->attachStarted($run->executionId, $outcome->started);
+            } else {
+                $this->executions->finish($run->executionId, $outcome);
+            }
         } finally {
             $this->release($lock);
         }
@@ -88,6 +98,20 @@ final readonly class RunJobHandler
         }
 
         $this->executions->skipOverlap($run->executionId, 'the previous run was still going');
+    }
+
+    /**
+     * A job that started work in another product is still going until that work ends.
+     */
+    private function stillFollowing(string $jobId): bool
+    {
+        foreach ($this->executions->followingStarted() as $execution) {
+            if ($execution->jobId === $jobId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function release(?LockInterface $lock): void

@@ -15,11 +15,16 @@ final readonly class PolicyResolver
     public function __construct(
         private Policies $defaults = new Policies(),
         private array $jobs = [],
+        private ?PolicySourceInterface $stored = null,
     ) {
     }
 
     public function for(string $jobId): Policies
     {
+        if (null !== $stored = $this->stored?->policiesFor($jobId)) {
+            return $stored;
+        }
+
         $override = $this->jobs[$jobId] ?? [];
 
         return new Policies(
