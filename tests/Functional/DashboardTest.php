@@ -166,6 +166,40 @@ final class DashboardTest extends WebTestCase
         self::assertFalse($this->storage->isPaused('command:app:import --source=erp'));
     }
 
+    public function testAnOperatorCancelsAQueuedRunAndStopsFollowingAStartedOne(): void
+    {
+        $queued = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:06', new \DateTimeZone('UTC')));
+        $page = $this->browser->request('GET', '/switchyard/headway/executions/'.$queued);
+        self::assertStringContainsString('data-confirm=', (string) $this->browser->getResponse()->getContent());
+        $this->browser->submit($page->selectButton('Cancel')->form());
+        $cancelled = $this->storage->get($queued);
+        self::assertSame('cancelled', $cancelled?->status->value);
+        self::assertSame('cancelled_queued|web', $cancelled->note);
+        self::assertFalse($this->storage->start($queued, 'web-1:1'), 'a cancelled run never starts');
+
+        $following = $this->storage->enqueue('screen:sync', 'headway', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $this->storage->start($following, 'web-1:1');
+        $this->storage->attachStarted($following, 'fake:run:run-1');
+        $page = $this->browser->request('GET', '/switchyard/headway/executions/'.$following);
+        $this->browser->submit($page->selectButton('Cancel')->form());
+        self::assertSame('cancelled', $this->storage->get($following)?->status->value);
+
+        $running = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:05', new \DateTimeZone('UTC')));
+        $this->storage->start($running, 'web-1:1');
+        $this->browser->request('GET', '/switchyard/headway/executions/'.$running);
+        self::assertStringNotContainsString('headway_execution_cancel', (string) $this->browser->getResponse()->getContent());
+        self::assertSame(0, $this->browser->getCrawler()->selectButton('Cancel')->count(), 'a run going on in a worker cannot be cancelled');
+    }
+
+    public function testTheListsRefreshThemselves(): void
+    {
+        $jobs = $this->page('/switchyard/headway/jobs');
+        self::assertStringContainsString('data-live="10"', $jobs);
+        self::assertStringContainsString('data-live-region', $jobs);
+        self::assertStringContainsString('headway.js', $jobs);
+        self::assertStringContainsString('data-live-region', $this->page('/switchyard/headway/executions'));
+    }
+
     public function testAFormWithoutItsTokenIsRefused(): void
     {
         $this->browser->request('POST', '/switchyard/headway/jobs/command:app:import --source=erp/pause', ['_token' => 'forged']);

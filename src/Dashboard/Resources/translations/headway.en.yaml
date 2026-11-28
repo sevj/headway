@@ -1,3 +1,8 @@
+live:
+    label: Live
+    ago: '%seconds% s ago'
+    pause: Pause
+    resume: Resume
 nav:
     jobs: Jobs
     today: Today
@@ -79,6 +84,8 @@ note:
     paused_while_queued: the job was paused while this run waited in the queue
     target_failed: '%value% failed'
     target_cancelled: '%value% was cancelled'
+    cancelled_queued: 'cancelled by %value% before it ran'
+    cancelled_following: 'cancelled by %value%: Headway stopped following it, the work it started may still be going'
     target_unknown: 'no installed product knows %value% any more'
 outcome:
     missed_group: '%count% runs missed, until %until%'
@@ -105,6 +112,11 @@ jobs:
     empty: 'No job yet: no Symfony schedule declares a task Headway reads, no product declares maintenance tasks, and no target was scheduled.'
     foot: failing and missed first, then by next run
 job:
+    jitter: Jitter
+    jitter_value: 'up to %seconds% s'
+    environments: Environments
+    every_environment: every one
+    not_here: 'not in %environment%'
     from:
         code: 'from the code · schedule %schedule%'
         product: 'a product''s maintenance task · %schedule%'
@@ -164,6 +176,9 @@ executions:
     foot_all: every execution
     limit: 200 at most, newest first
 execution:
+    cancel: Cancel
+    cancel_queued_confirm: 'Cancel this run? It waits in the queue and will not run.'
+    cancel_following_confirm: 'Stop following this run? What it started in the other product keeps going: stop it there if needed.'
     title: 'Execution %id%'
     sub: 'execution %id%'
     worker: 'worker %worker%'
@@ -200,9 +215,8 @@ today:
     timeline_sub: past runs as bars, next runs as marks
     legend:
         warning: missed · too long
-    frequent: every 5 min or more often
     empty: Nothing ran or runs this day.
-    foot: jobs that run every 5 min or more often are drawn as a band; their failures still show as bars
+    foot: 'jobs every 15 min or more often: their next runs as a dotted line; every 5 min or more often: their successful runs as a band, their failures still as bars'
 health:
     title: Health
     crumb: health
@@ -213,6 +227,8 @@ health:
         failed: failed runs
         missed: missed runs
         paused: paused jobs
+        state: schedule state
+        lock: lock
     detail:
         worker_silent: '{1} No scheduler worker reads %schedules%: every job of it is missed. Run "%command%".|]1,Inf[ No scheduler worker reads %schedules%: every job of them is missed. Run "%command%".'
         worker_ticking: 'Ticking: %schedules%'
@@ -220,6 +236,16 @@ health:
         transport_stuck: '{1} 1 run waited more than %grace% s for a worker (%job%). Is a worker consuming the job transport?|]1,Inf[ %count% runs waited more than %grace% s for a worker, the oldest for %job%. Is a worker consuming the job transport?'
         failed: '{0} No failed runs in the last 24 h.|{1} 1 failed run in the last 24 h.|]1,Inf[ %count% failed runs in the last 24 h.'
         missed: '{0} No missed runs in the last 24 h.|{1} 1 missed run in the last 24 h.|]1,Inf[ %count% missed runs in the last 24 h.'
+        state_memory: 'The schedule state is kept in memory: a restarted scheduler worker forgets where it stopped and never sees the runs it missed. Set headway.state_pool to a persistent cache pool.'
+        state_local_many: 'The schedule state is kept on one server, but workers ran on %count% hosts in the last hour (a container counts as a host): a scheduler worker on another server does not know where the first one stopped. Use a shared pool (Redis, database).'
+        state_local: 'The schedule state is kept on this server: fine while one server runs the scheduler worker.'
+        state_shared: The schedule state is kept in a shared store.
+        state_unknown: Headway cannot tell whether the schedule state is shared between servers.
+        lock_off: 'Locking is off (headway.lock_factory: null): two scheduler workers both send every run, and runs of a job may overlap.'
+        lock_memory: 'Locks are kept in each worker''s memory: they keep neither two scheduler workers nor two runs of a job apart.'
+        lock_local_many: 'Locks are local to one server, but workers ran on %count% hosts in the last hour (a container counts as a host): they do not keep the servers apart. Use a shared lock store (Redis, database).'
+        lock_local: 'Locks are local to this server: fine while one server runs the workers.'
+        lock_shared: Locks are kept in a shared store.
         paused_none: 'No job paused for more than %days% days.'
         paused_long: 'Paused for more than %days% days: %jobs%.'
     status:
@@ -228,6 +254,8 @@ health:
         warning: warning
         critical: critical
 job_new:
+    'yes': yes
+    'no': no
     title: Schedule a target
     crumb: schedule a target
     sub: only what a product or the application exposes can be scheduled · no command line
@@ -244,6 +272,8 @@ job_new:
     missed_help: when the scheduler worker was down
     max_help: seconds; a run past it is flagged too long
     timezone: Timezone
+    jitter_help: seconds; each run starts after a random delay up to this, to spread jobs set at the same minute
+    environments_help: 'the kernel environments it runs in, separated by commas; empty for every one'
     save: Save the job
     cancel: Cancel
     error:

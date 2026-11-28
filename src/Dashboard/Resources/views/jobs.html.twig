@@ -6,12 +6,13 @@
 {% block crumbs %}<a href="{{ path('headway_jobs') }}">headway</a> <span class="slash">/</span> <span class="here">{{ 'jobs.crumb'|trans }}</span>{% endblock %}
 
 {% block body %}
+<div data-live="10">
 {% set sources = {code: 0, product: 0, screens: 0} %}
 {% set paused = 0 %}
 {% for row in rows %}{% set sources = sources|merge({(row.job.source.value): sources[row.job.source.value] + 1}) %}{% if row.paused %}{% set paused = paused + 1 %}{% endif %}{% endfor %}
 <div class="sy-head">
 <div><h1>{{ 'jobs.title'|trans }}</h1><div class="sub">{{ 'jobs.sub'|trans({'%count%': rows|length, '%code%': sources.code, '%product%': sources.product, '%screens%': sources.screens, '%paused%': paused}) }}</div></div>
-{% if can_admin %}<div class="sy-actions"><a class="sy-btn pri" href="{{ path('headway_job_new') }}">{{ sy_icon('play', 14) }}{{ 'jobs.schedule_target'|trans }}</a></div>{% endif %}
+<div class="sy-actions"><span class="sy-live"><span class="sy-dot running pulse" data-live-dot></span><b>{{ 'live.label'|trans }}</b> · {{ 'live.ago'|trans({'%seconds%': '<span data-live-ago>0</span>'})|raw }}</span><button class="sy-btn sm" type="button" data-live-toggle data-pause="{{ 'live.pause'|trans }}" data-resume="{{ 'live.resume'|trans }}" aria-pressed="false">{{ 'live.pause'|trans }}</button>{% if can_admin %}<a class="sy-btn pri" href="{{ path('headway_job_new') }}">{{ sy_icon('play', 14) }}{{ 'jobs.schedule_target'|trans }}</a>{% endif %}</div>
 </div>
 
 <div class="sy-stats">
@@ -22,7 +23,7 @@
 <div class="sy-stat"><div class="sy-th">{{ 'jobs.figures.next'|trans }}</div><div class="v">{% if soonest %}{{ soonest.next|date('H:i') }} <small>{{ soonest.job.label }}</small>{% else %}—{% endif %}</div></div>
 </div>
 
-<section class="sy-panel">
+<section class="sy-panel" data-live-region>
 <div class="sy-table-wrap">
 <div class="sy-table" role="table" style="--cols: minmax(230px, 1.6fr) 140px minmax(190px, 1.2fr) 150px 150px 170px; --min: 1040px">
 <div class="sy-tr head" role="row"><span role="columnheader">{{ 'jobs.col.job'|trans }}</span><span role="columnheader">{{ 'jobs.col.source'|trans }}</span><span role="columnheader">{{ 'jobs.col.schedule'|trans }}</span><span role="columnheader">{{ 'jobs.col.next'|trans }}</span><span role="columnheader">{{ 'jobs.col.last'|trans }}</span><span role="columnheader">{{ 'jobs.col.strip'|trans({'%count%': constant('Headway\\Dashboard\\Board::STRIP')}) }}</span></div>
@@ -43,4 +44,5 @@
 </div>
 <div class="sy-foot"><span>{{ 'jobs.foot'|trans }}</span><span class="hw-legend">{{ hw.strip(['ok']) }} {{ 'status.succeeded'|trans }} {{ hw.strip(['bad']) }} {{ 'status.failed'|trans }} {{ hw.strip(['warning']) }} {{ 'status.missed'|trans }} {{ hw.strip(['info']) }} {{ 'status.skipped_overlap'|trans }}</span></div>
 </section>
+</div>
 {% endblock %}

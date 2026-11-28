@@ -153,7 +153,9 @@ headway:
     product_tasks:                   # the products' maintenance tasks, keyed by task id
         'fluxx.observer_push': { enabled: true, schedule: '*/10 * * * *' }
     jobs:                            # policies of one job, keyed by its id (see headway:list)
-        'command:app:import-prices --source=erp': { overlap: wait, max_duration: 600 }
+        'command:app:import-prices --source=erp': { overlap: wait, max_duration: 600, jitter: 30, environments: [prod] }
+    job_ids:                         # pin a job's id, so its history stays when its arguments change
+        'command:app:import-prices --source=erp': nightly_prices
 ```
 
 ### Job ids
@@ -169,6 +171,8 @@ method, `task:<task id>` for a product's maintenance task, `screen:<name>` for a
 | `overlap` | `skip`: no new run while the previous one is going, recorded as `skipped_overlap`; `wait`: sent again 30 s later; `allow` |
 | `missed` | for runs missed while the scheduler worker was down: `skip` records them as missed; `run_once` runs the last one and records the others; `run_all` runs each |
 | `max_duration` | past it, the run is flagged `too_long` (it is not stopped) |
+| `jitter` | each run starts after a random delay up to this many seconds, to spread jobs set at the same minute |
+| `environments` | the kernel environments the job runs in; empty for every one |
 
 Consecutive missed runs of a job are recorded as one execution with their count.
 
@@ -187,12 +191,33 @@ Consecutive missed runs of a job are recorded as one execution with their count.
 | `headway:setup [--dump-sql]` | create or update the tables |
 | `headway:detect`, `headway:prune` | Headway's own tasks, run every minute and every night by its schedule |
 
+## Commands the screens may schedule
+
+Mark a console command `#[AsSchedulableCommand]` and suite admins can put it on a schedule from the
+screens, with only the options you list. Nobody types a command line.
+
+```php
+use Headway\Attribute\AsSchedulableCommand;
+
+#[AsCommand('app:reindex')]
+#[AsSchedulableCommand(label: 'Reindex the search', options: [
+    'index' => ['choices' => ['products', 'orders'], 'required' => true],
+    'full' => ['type' => 'boolean'],
+    'since' => ['type' => 'date'],
+])]
+final class ReindexCommand extends Command { /* … */ }
+```
+
+It is listed by `headway:targets` as `app.command.app:reindex`.
+
 ## Health checks
 
 - the scheduler worker has not ticked for 90 s (critical: every job is missed);
 - runs waited longer than the grace period for a job worker (critical);
 - failed or missed runs in the last 24 h (warning);
-- a job paused for more than 7 days (info).
+- a job paused for more than 7 days (info);
+- the schedule state and the locks: in memory, on one host (a warning when workers ran on several
+  hosts in the last hour), or shared.
 
 ## Moving from a crontab
 

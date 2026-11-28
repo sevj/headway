@@ -35,6 +35,7 @@ use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Health\HealthChecks;
+use Headway\Job\HostCommandTargets;
 use Headway\Job\JobCatalog;
 use Headway\Job\JobDescriber;
 use Headway\Job\MissedRunPolicy;
@@ -49,6 +50,7 @@ use Headway\Schedule\DecorateSchedulesPass;
 use Headway\Schedule\HeadwaySchedule;
 use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
+use Headway\Schedule\SchedulableCommandsPass;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
@@ -69,7 +71,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 /**
- * @phpstan-type PolicyConfig array{overlap: ?string, missed: ?string, max_duration: ?int}
+ * @phpstan-type PolicyConfig array{overlap: ?string, missed: ?string, max_duration: ?int, jitter: ?int, environments: list<string>}
  * @phpstan-type HeadwayConfig array{
  *     transport: string,
  *     connection: string,
@@ -80,7 +82,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *     missed_run_grace: int,
  *     output_lines: int,
  *     retention: array{executions: int, failures: int},
- *     defaults: array{overlap: string, missed: string, max_duration: ?int},
+ *     defaults: array{overlap: string, missed: string, max_duration: ?int, jitter: int},
+ *     job_ids: array<string, string>,
  *     jobs: array<string, PolicyConfig>,
  *     product_tasks: array<string, array{enabled: ?bool, schedule: ?string}>,
  * }
@@ -96,6 +99,7 @@ final class HeadwayBundle extends AbstractBundle
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new DecorateSchedulesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -16);
+        $container->addCompilerPass(new SchedulableCommandsPass());
     }
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
@@ -165,7 +169,13 @@ final class HeadwayBundle extends AbstractBundle
                         ->enumNode('overlap')->values($overlaps)->defaultValue(OverlapPolicy::Skip->value)->end()
                         ->enumNode('missed')->values($missed)->defaultValue(MissedRunPolicy::RunOnce->value)->end()
                         ->integerNode('max_duration')->info('Seconds; a run past it is flagged too long.')->defaultNull()->min(1)->end()
+                        ->integerNode('jitter')->info('Seconds; each run starts after a random delay up to this.')->defaultValue(0)->min(0)->end()
                     ->end()
+                ->end()
+                ->arrayNode('job_ids')
+                    ->info('Ids the application pins, keyed by the id Headway gives ("command:app:import --source=erp": nightly_import), so a job keeps its history when its arguments change.')
+                    ->useAttributeAsKey('id')
+                    ->scalarPrototype()->cannotBeEmpty()->end()
                 ->end()
                 ->arrayNode('product_tasks')
                     ->info('Turn on or off, or reschedule, the maintenance tasks of the installed products, keyed by task id ("fluxx.prune_runs").')
@@ -185,6 +195,11 @@ final class HeadwayBundle extends AbstractBundle
                             ->enumNode('overlap')->values($overlaps)->defaultNull()->end()
                             ->enumNode('missed')->values($missed)->defaultNull()->end()
                             ->integerNode('max_duration')->defaultNull()->min(1)->end()
+                            ->integerNode('jitter')->defaultNull()->min(0)->end()
+                            ->arrayNode('environments')
+                                ->info('The kernel environments the job runs in; empty for every one.')
+                                ->scalarPrototype()->end()
+                            ->end()
                         ->end()
                     ->end()
                 ->end()
@@ -214,14 +229,15 @@ final class HeadwayBundle extends AbstractBundle
             $services->alias('headway.lock_factory', $config['lock_factory']);
         }
 
-        $services->set(JobDescriber::class)->args([self::PRODUCT_SCHEDULE]);
+        $services->set(JobDescriber::class)->args([self::PRODUCT_SCHEDULE, $config['job_ids']]);
         $services->set(PolicyResolver::class)->args([
             inline_service(Policies::class)->args([
                 OverlapPolicy::from($config['defaults']['overlap']),
                 MissedRunPolicy::from($config['defaults']['missed']),
                 $config['defaults']['max_duration'],
+                $config['defaults']['jitter'],
             ]),
-            array_map(static fn (array $policy): array => array_filter($policy, static fn (mixed $value): bool => null !== $value), $config['jobs']),
+            array_map(static fn (array $policy): array => array_filter($policy, static fn (mixed $value): bool => null !== $value && [] !== $value), $config['jobs']),
             service(DoctrineStorage::class),
         ]);
 
@@ -258,7 +274,8 @@ final class HeadwayBundle extends AbstractBundle
             ->args([service(JobStateStoreInterface::class), service('clock'), [], 10, tagged_iterator('headway.refreshable_schedule')])
             ->tag('kernel.event_listener', ['event' => WorkerRunningEvent::class]);
 
-        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), service(TargetRegistry::class), $config['output_lines']]);
+        $services->set(HostCommandTargets::class)->args([[]])->tag('switchyard.schedulable_target_provider');
+        $services->set(MessageRunner::class)->args([service('messenger.default_bus'), service(TargetRegistry::class), $config['output_lines'], service(HostCommandTargets::class)]);
         $services->set(RunJobHandler::class)
             ->args([
                 service(JobCatalog::class),
@@ -285,6 +302,10 @@ final class HeadwayBundle extends AbstractBundle
             service(JobStateStoreInterface::class),
             service('clock'),
             $config['missed_run_grace'],
+            90,
+            7,
+            service('headway.state_pool'),
+            service('headway.lock_factory')->nullOnInvalid(),
         ]);
 
         if (true === $builder->getParameter(self::DASHBOARD)) {
@@ -333,6 +354,7 @@ final class HeadwayBundle extends AbstractBundle
                 service(TargetJobStoreInterface::class),
                 service(TargetRegistry::class),
                 service(HealthChecks::class),
+                '%kernel.environment%',
             ])
             ->tag('controller.service_arguments');
         $services->set(HeadwayProduct::class)->tag('switchyard.product');

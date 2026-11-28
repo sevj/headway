@@ -22,12 +22,13 @@ use Psr\Clock\ClockInterface;
  * @internal
  *
  * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, last: ?Execution, strip: list<string>, paused: bool, attention: int}
- * @phpstan-type Lane array{job: Job, frequent: bool, runs: list<array{at: float, width: float, tone: string, title: string}>, marks: list<float>, band: ?array{from: float, width: float, tone: string}, paused: bool, attention: bool}
+ * @phpstan-type Lane array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, frequent: bool, runs: list<array{at: float, width: float, tone: string, title: string}>, marks: list<float>, band: ?array{from: float, width: float, tone: string}, future: ?array{from: float, width: float}, paused: bool, attention: bool}
  */
 final readonly class Board
 {
     public const int STRIP = 20;
     public const int FREQUENT = 300;
+    public const int DENSE = 900;
 
     public function __construct(
         private JobCatalog $catalog,
@@ -197,9 +198,14 @@ final readonly class Board
 
             $marks = [];
             $band = null;
+            $future = null;
             if ($frequent && null !== $first) {
                 $from = $at($first);
                 $band = ['from' => $from, 'width' => max(0.0, min(100.0, $at(max($day, min($now, $end)))) - $from), 'tone' => isset($paused[$job->id]) ? 'off' : 'ok'];
+            }
+            if (!isset($paused[$job->id]) && $now < $end && $this->interval($job) <= self::DENSE) {
+                $from = $at(max($now, $day));
+                $future = ['from' => $from, 'width' => 100.0 - $from];
             } elseif (!isset($paused[$job->id])) {
                 foreach ($job->nextRuns(max($now, $day->modify('-1 second')), 48) as $next) {
                     if ($next >= $end) {
@@ -209,10 +215,10 @@ final readonly class Board
                 }
             }
 
-            if ([] === $runs && [] === $marks && null === $band) {
+            if ([] === $runs && [] === $marks && null === $band && null === $future) {
                 continue;
             }
-            $lanes[] = ['job' => $job, 'frequent' => $frequent, 'runs' => $runs, 'marks' => $marks, 'band' => $band, 'paused' => isset($paused[$job->id]), 'attention' => $attention];
+            $lanes[] = ['job' => $job, 'words' => ScheduleWords::of($job->trigger), 'frequent' => $frequent, 'runs' => $runs, 'marks' => $marks, 'band' => $band, 'future' => $future, 'paused' => isset($paused[$job->id]), 'attention' => $attention];
         }
 
         usort($lanes, static fn (array $a, array $b): int => [$b['attention'], $a['job']->id] <=> [$a['attention'], $b['job']->id]);
@@ -227,8 +233,16 @@ final readonly class Board
 
     private function isFrequent(Job $job): bool
     {
+        return $this->interval($job) <= self::FREQUENT;
+    }
+
+    /**
+     * Seconds between the next two runs, PHP_INT_MAX when there are not two.
+     */
+    private function interval(Job $job): int
+    {
         $runs = $job->nextRuns($this->now(), 2);
 
-        return 2 === \count($runs) && $runs[1]->getTimestamp() - $runs[0]->getTimestamp() <= self::FREQUENT;
+        return 2 === \count($runs) ? $runs[1]->getTimestamp() - $runs[0]->getTimestamp() : \PHP_INT_MAX;
     }
 }

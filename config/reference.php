@@ -519,7 +519,9 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         overlap?: "skip"|"wait"|"allow"|Param, // Default: "skip"
  *         missed?: "skip"|"run_once"|"run_all"|Param, // Default: "run_once"
  *         max_duration?: int|Param, // Seconds; a run past it is flagged too long. // Default: null
+ *         jitter?: int|Param, // Seconds; each run starts after a random delay up to this. // Default: 0
  *     },
+ *     job_ids?: array<string, scalar|Param|null>,
  *     product_tasks?: array<string, array{ // Default: []
  *         enabled?: bool|Param|null, // Default: null
  *         schedule?: scalar|Param|null, // A cron expression or an interval. // Default: null
@@ -528,6 +530,8 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         overlap?: "skip"|"wait"|"allow"|Param, // Default: null
  *         missed?: "skip"|"run_once"|"run_all"|Param, // Default: null
  *         max_duration?: int|Param, // Default: null
+ *         jitter?: int|Param, // Default: null
+ *         environments?: list<scalar|Param|null>,
  *     }>,
  * }
  * @psalm-type ConfigType = array{

@@ -117,6 +117,21 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         ], ['id' => $executionId]);
     }
 
+    public function cancelByOperator(string $executionId, string $operator): bool
+    {
+        $execution = $this->get($executionId);
+        if (null === $execution || !$execution->isCancellable()) {
+            return false;
+        }
+
+        return 1 === $this->connection->update($this->executions, [
+            'status' => ExecutionStatus::Cancelled->value,
+            'finished_at' => $this->time($this->clock->now()),
+            'operator' => mb_substr($operator, 0, 190),
+            'note' => Note::make(null === $execution->startedRef ? Note::CANCELLED_QUEUED : Note::CANCELLED_FOLLOWING, $operator),
+        ], ['id' => $executionId, 'status' => $execution->status->value]);
+    }
+
     public function attachStarted(string $executionId, string $reference): void
     {
         $this->connection->update($this->executions, ['started_ref' => mb_substr($reference, 0, 255)], ['id' => $executionId]);
@@ -140,8 +155,10 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             'missed' => $job->policies->missed->value,
             'max_duration' => $job->policies->maxDuration,
             'timezone' => $job->timezone,
+            'jitter' => $job->policies->jitter,
+            'environments' => [] === $job->policies->environments ? null : implode(',', $job->policies->environments),
         ];
-        $current = $this->connection->fetchAssociative(\sprintf('SELECT target_id, schedule, parameters, overlap, missed, max_duration, timezone FROM %s WHERE name = ?', $this->jobs), [$job->name]);
+        $current = $this->connection->fetchAssociative(\sprintf('SELECT target_id, schedule, parameters, overlap, missed, max_duration, timezone, jitter, environments FROM %s WHERE name = ?', $this->jobs), [$job->name]);
         if (false !== $current && array_map($this->nullableString(...), $current) === array_map($this->nullableString(...), $values)) {
             return;
         }
@@ -317,6 +334,23 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         return $counts;
     }
 
+    public function workerHosts(\DateTimeImmutable $since): array
+    {
+        $hosts = [];
+        foreach ($this->connection->fetchFirstColumn(\sprintf('SELECT DISTINCT worker FROM %s WHERE started_at >= ? AND worker IS NOT NULL', $this->executions), [$this->time($since)]) as $worker) {
+            $hosts[strstr($this->string($worker), ':', true) ?: $this->string($worker)] = true;
+        }
+        foreach ($this->heartbeats() as $beat) {
+            if ($beat['at'] >= $since) {
+                $hosts[strstr($beat['worker'], ':', true) ?: $beat['worker']] = true;
+            }
+        }
+        $hosts = array_map(strval(...), array_keys($hosts));
+        sort($hosts);
+
+        return $hosts;
+    }
+
     public function prune(\DateTimeImmutable $before, \DateTimeImmutable $failuresBefore): int
     {
         return (int) $this->connection->executeStatement(
@@ -429,6 +463,8 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         $jobs->addColumn('missed', Types::STRING, ['length' => 10]);
         $jobs->addColumn('max_duration', Types::INTEGER, ['notnull' => false]);
         $jobs->addColumn('timezone', Types::STRING, ['length' => 64, 'notnull' => false]);
+        $jobs->addColumn('jitter', Types::INTEGER, ['default' => 0]);
+        $jobs->addColumn('environments', Types::STRING, ['length' => 255, 'notnull' => false]);
         $jobs->addColumn('created_by', Types::STRING, ['length' => 190]);
         $jobs->addColumn('created_at', Types::STRING, ['length' => 19]);
         $jobs->addColumn('updated_at', Types::STRING, ['length' => 19]);
@@ -559,6 +595,8 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
                 OverlapPolicy::from($this->string($row['overlap'])),
                 MissedRunPolicy::from($this->string($row['missed'])),
                 $this->nullableInt($row['max_duration']),
+                (int) $this->string($row['jitter'] ?? 0),
+                null === ($row['environments'] ?? null) || '' === $row['environments'] ? [] : array_values(array_filter(explode(',', $this->string($row['environments'])))),
             ),
             timezone: $this->nullableString($row['timezone']),
             createdBy: $this->string($row['created_by']),

@@ -34,6 +34,7 @@ final readonly class ScheduleCommand
 
     /**
      * @param list<string> $param
+     * @param list<string> $environment
      */
     public function __invoke(
         SymfonyStyle $io,
@@ -45,6 +46,8 @@ final readonly class ScheduleCommand
         #[Option('skip, run_once or run_all')] string $missed = 'run_once',
         #[Option('Seconds after which a run is flagged too long')] ?int $maxDuration = null,
         #[Option('Timezone of a cron expression')] ?string $timezone = null,
+        #[Option('Seconds: each run starts after a random delay up to this')] int $jitter = 0,
+        #[Option('A kernel environment the job runs in; repeat it for several, none for every one')] array $environment = [],
     ): int {
         if (null === $this->targets->find($target)) {
             $io->error(\sprintf('No installed product offers the target "%s". Run headway:targets.', $target));
@@ -65,7 +68,7 @@ final readonly class ScheduleCommand
 
         try {
             $next = ScheduleExpression::recurring($schedule, new CallbackMessageProvider(static fn (): array => []), $timezone)->getTrigger()->getNextRunDate($this->clock->now());
-            $job = new TargetJob($name, $target, $schedule, $parameters, new Policies(OverlapPolicy::from($overlap), MissedRunPolicy::from($missed), $maxDuration), $timezone, 'cli:'.get_current_user());
+            $job = new TargetJob($name, $target, $schedule, $parameters, new Policies(OverlapPolicy::from($overlap), MissedRunPolicy::from($missed), $maxDuration, max(0, $jitter), array_values(array_filter(array_map(strval(...), $environment)))), $timezone, 'cli:'.get_current_user());
         } catch (\Throwable $error) {
             $io->error($error->getMessage());
 

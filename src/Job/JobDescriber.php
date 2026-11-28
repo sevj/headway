@@ -19,8 +19,12 @@ use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
  */
 final readonly class JobDescriber
 {
+    /**
+     * @param array<string, string> $aliases job ids the application pins, keyed by the id Headway would give
+     */
     public function __construct(
         private string $productSchedule = 'headway',
+        private array $aliases = [],
     ) {
     }
 
@@ -62,6 +66,6 @@ final readonly class JobDescriber
 
         $inline = JobSource::Product === $source && $first instanceof RunCommandMessage && str_starts_with($first->input, 'headway:');
 
-        return new Job($id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline);
+        return new Job($this->aliases[$id] ?? $id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline);
     }
 }

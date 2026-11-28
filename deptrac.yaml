@@ -6,6 +6,10 @@ deptrac:
       collectors:
         - type: classLike
           value: ^Headway\\HeadwayBundle$
+    - name: Attribute
+      collectors:
+        - type: classLike
+          value: ^Headway\\Attribute\\.*
     - name: Job
       collectors:
         - type: classLike
@@ -39,7 +43,8 @@ deptrac:
     Job: ~
     Execution: [Job]
     Runtime: [Job, Execution]
-    Schedule: [Job, Execution, Runtime]
+    Schedule: [Job, Execution, Runtime, Attribute]
+    Attribute: ~
     Health: [Job, Execution]
     Command: [Job, Execution, Schedule, Health]
     Dashboard: [Job, Execution, Schedule, Health]

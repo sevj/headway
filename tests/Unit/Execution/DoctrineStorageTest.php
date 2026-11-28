@@ -107,6 +107,17 @@ final class DoctrineStorageTest extends StorageTestCase
         self::assertSame('14:08:00', $trigger->getNextRunDate($this->at('14:06:17'))?->format('H:i:s'));
     }
 
+    public function testAJobOnATargetKeepsItsJitterAndEnvironments(): void
+    {
+        $this->storage->saveTargetJob(new \Headway\Execution\TargetJob('sync', 'fluxx.workflow.catalog_sync', '0 * * * *', [], new \Headway\Job\Policies(maxDuration: 300, jitter: 20, environments: ['prod', 'staging'])));
+
+        $policies = $this->storage->targetJob('sync')?->policies;
+        self::assertSame(20, $policies?->jitter);
+        self::assertSame(['prod', 'staging'], $policies->environments);
+        self::assertSame(300, $policies->maxDuration);
+        self::assertSame($policies->environments, $this->storage->policiesFor('screen:sync')?->environments);
+    }
+
     public function testSetupIsIdempotent(): void
     {
         self::assertSame([], $this->storage->setupSql());

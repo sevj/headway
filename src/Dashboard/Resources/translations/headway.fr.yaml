@@ -1,3 +1,8 @@
+live:
+    label: En direct
+    ago: 'il y a %seconds% s'
+    pause: Pause
+    resume: Reprendre
 nav:
     jobs: Jobs
     today: Aujourd'hui
@@ -79,6 +84,8 @@ note:
     paused_while_queued: le job a été mis en pause pendant que ce run attendait dans la file
     target_failed: '%value% a échoué'
     target_cancelled: '%value% a été annulé'
+    cancelled_queued: 'annulé par %value% avant de tourner'
+    cancelled_following: 'annulé par %value% : Headway ne le suit plus, ce qu''il a lancé tourne peut-être encore'
     target_unknown: 'plus aucun produit installé ne connaît %value%'
 outcome:
     missed_group: '%count% runs manqués, jusqu''à %until%'
@@ -105,6 +112,11 @@ jobs:
     empty: 'Aucun job : aucun planning Symfony ne déclare de tâche que Headway lit, aucun produit ne déclare de tâche de maintenance, et aucune cible n''est planifiée.'
     foot: échecs et ratés d'abord, puis par prochain run
 job:
+    jitter: Décalage aléatoire
+    jitter_value: 'jusqu''à %seconds% s'
+    environments: Environnements
+    every_environment: tous
+    not_here: 'pas en %environment%'
     from:
         code: 'du code · planning %schedule%'
         product: 'tâche de maintenance d''un produit · %schedule%'
@@ -164,6 +176,9 @@ executions:
     foot_all: toutes les exécutions
     limit: 200 au plus, les plus récentes d'abord
 execution:
+    cancel: Annuler
+    cancel_queued_confirm: 'Annuler ce run ? Il attend dans la file et ne tournera pas.'
+    cancel_following_confirm: 'Ne plus suivre ce run ? Ce qu''il a lancé dans l''autre produit continue : arrêtez-le là-bas si besoin.'
     title: 'Exécution %id%'
     sub: 'exécution %id%'
     worker: 'worker %worker%'
@@ -200,9 +215,8 @@ today:
     timeline_sub: les runs passés en barres, les prochains en traits
     legend:
         warning: manqué · trop long
-    frequent: toutes les 5 min ou plus souvent
     empty: Rien n'a tourné ni ne tourne ce jour-là.
-    foot: les jobs lancés toutes les 5 min ou plus souvent forment une bande ; leurs échecs restent des barres
+    foot: 'jobs toutes les 15 min ou plus souvent : leurs prochains runs en pointillé ; toutes les 5 min ou plus souvent : leurs succès en bande, leurs échecs restent des barres'
 health:
     title: Santé
     crumb: santé
@@ -213,6 +227,8 @@ health:
         failed: runs échoués
         missed: runs manqués
         paused: jobs en pause
+        state: état du planning
+        lock: verrou
     detail:
         worker_silent: '{1} Aucun worker scheduler ne lit %schedules% : tous ses jobs sont manqués. Lancez « %command% ».|]1,Inf[ Aucun worker scheduler ne lit %schedules% : tous leurs jobs sont manqués. Lancez « %command% ».'
         worker_ticking: 'Actif : %schedules%'
@@ -220,6 +236,16 @@ health:
         transport_stuck: '{1} 1 run a attendu un worker plus de %grace% s (%job%). Un worker lit-il le transport des jobs ?|]1,Inf[ %count% runs ont attendu un worker plus de %grace% s, le plus ancien pour %job%. Un worker lit-il le transport des jobs ?'
         failed: '{0} Aucun run échoué sur les dernières 24 h.|{1} 1 run échoué sur les dernières 24 h.|]1,Inf[ %count% runs échoués sur les dernières 24 h.'
         missed: '{0} Aucun run manqué sur les dernières 24 h.|{1} 1 run manqué sur les dernières 24 h.|]1,Inf[ %count% runs manqués sur les dernières 24 h.'
+        state_memory: 'L''état du planning est gardé en mémoire : un worker scheduler redémarré oublie où il s''était arrêté et ne voit jamais les runs manqués. Réglez headway.state_pool sur un pool de cache persistant.'
+        state_local_many: 'L''état du planning est gardé sur un seul serveur, mais des workers ont tourné sur %count% hôtes dans la dernière heure (un conteneur compte comme un hôte) : un worker scheduler sur un autre serveur ne sait pas où le premier s''était arrêté. Utilisez un pool partagé (Redis, base de données).'
+        state_local: 'L''état du planning est gardé sur ce serveur : très bien tant qu''un seul serveur fait tourner le worker scheduler.'
+        state_shared: L'état du planning est gardé dans un stockage partagé.
+        state_unknown: Headway ne sait pas dire si l'état du planning est partagé entre serveurs.
+        lock_off: 'Le verrouillage est coupé (headway.lock_factory: null) : deux workers scheduler envoient chacun tous les runs, et les runs d''un job peuvent se chevaucher.'
+        lock_memory: 'Les verrous sont gardés dans la mémoire de chaque worker : ils ne séparent ni deux workers scheduler, ni deux runs d''un job.'
+        lock_local_many: 'Les verrous sont locaux à un serveur, mais des workers ont tourné sur %count% hôtes dans la dernière heure (un conteneur compte comme un hôte) : ils ne séparent pas les serveurs. Utilisez un stockage de verrous partagé (Redis, base de données).'
+        lock_local: 'Les verrous sont locaux à ce serveur : très bien tant qu''un seul serveur fait tourner les workers.'
+        lock_shared: Les verrous sont gardés dans un stockage partagé.
         paused_none: 'Aucun job en pause depuis plus de %days% jours.'
         paused_long: 'En pause depuis plus de %days% jours : %jobs%.'
     status:
@@ -228,6 +254,8 @@ health:
         warning: alerte
         critical: critique
 job_new:
+    'yes': oui
+    'no': non
     title: Planifier une cible
     crumb: planifier une cible
     sub: on ne planifie que ce qu'un produit ou l'application expose · pas de ligne de commande
@@ -244,6 +272,8 @@ job_new:
     missed_help: quand le worker scheduler était arrêté
     max_help: en secondes ; au-delà, le run est signalé trop long
     timezone: Fuseau horaire
+    jitter_help: en secondes ; chaque run part après un délai aléatoire jusqu'à cette valeur, pour étaler les jobs réglés à la même minute
+    environments_help: 'les environnements du kernel où il tourne, séparés par des virgules ; vide pour tous'
     save: Enregistrer le job
     cancel: Annuler
     error:

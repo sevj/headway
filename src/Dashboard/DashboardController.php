@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Headway\Dashboard;
 
 use Headway\Execution\ExecutionStatus;
+use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
@@ -46,6 +47,7 @@ final readonly class DashboardController
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
         private HealthChecks $health,
+        private string $environment = 'prod',
     ) {
     }
 
@@ -104,7 +106,13 @@ final readonly class DashboardController
                 self::text($values, 'target'),
                 $schedule,
                 $parameters,
-                new Policies(OverlapPolicy::from(self::text($values, 'overlap') ?: 'skip'), MissedRunPolicy::from(self::text($values, 'missed') ?: 'skip'), ctype_digit($maxDuration) ? (int) $maxDuration : null),
+                new Policies(
+                    OverlapPolicy::from(self::text($values, 'overlap') ?: 'skip'),
+                    MissedRunPolicy::from(self::text($values, 'missed') ?: 'skip'),
+                    ctype_digit($maxDuration) ? (int) $maxDuration : null,
+                    ctype_digit(self::text($values, 'jitter')) ? (int) self::text($values, 'jitter') : 0,
+                    array_values(array_filter(array_map(trim(...), explode(',', self::text($values, 'environments'))))),
+                ),
                 $timezone,
                 $this->access->operator(),
             );
@@ -123,7 +131,7 @@ final readonly class DashboardController
         $this->access->require(Access::VIEW);
         $job = $this->board->job($id) ?? throw new NotFoundHttpException(\sprintf('No job "%s".', $id));
 
-        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN)]);
+        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment]);
     }
 
     #[Route('/jobs/{id}/run', name: 'headway_job_run', requirements: ['id' => '.+'], methods: ['POST'])]
@@ -193,6 +201,16 @@ final readonly class DashboardController
         $execution = $this->board->execution($id) ?? throw new NotFoundHttpException(\sprintf('No execution "%s".', $id));
 
         return $this->render('execution.html.twig', ['execution' => $execution, 'job' => $this->catalog->find($execution->jobId), 'can_operate' => $this->access->can(Access::OPERATE)]);
+    }
+
+    #[Route('/executions/{id}/cancel', name: 'headway_execution_cancel', methods: ['POST'])]
+    public function cancel(Request $request, string $id, ExecutionStoreInterface $executions): RedirectResponse
+    {
+        $this->access->require(Access::OPERATE);
+        $this->guard->check($request, 'headway_execution_cancel', $id);
+        $executions->cancelByOperator($id, $this->access->operator());
+
+        return new RedirectResponse($this->urls->generate('headway_execution', ['id' => $id]));
     }
 
     #[Route('/today', name: 'headway_today', methods: ['GET'])]

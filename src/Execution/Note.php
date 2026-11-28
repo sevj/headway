@@ -18,6 +18,8 @@ final class Note
     public const string TARGET_FAILED = 'target_failed';
     public const string TARGET_CANCELLED = 'target_cancelled';
     public const string TARGET_UNKNOWN = 'target_unknown';
+    public const string CANCELLED_QUEUED = 'cancelled_queued';
+    public const string CANCELLED_FOLLOWING = 'cancelled_following';
 
     public static function make(string $code, string|int|null $value = null): string
     {

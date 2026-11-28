@@ -6,6 +6,7 @@ namespace Headway\Schedule;
 
 use Headway\Job\JobCatalog;
 use Headway\Job\JobDescriber;
+use Headway\Job\PolicyResolver;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -45,6 +46,8 @@ final class DecorateSchedulesPass implements CompilerPassInterface
                 new Reference(JobDescriber::class),
                 new Reference('headway.state_pool'),
                 new Reference('headway.lock_factory', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+                new Reference(PolicyResolver::class),
+                '%kernel.environment%',
             ]))->setDecoratedService($id)->addTag('headway.refreshable_schedule'));
             $providers[$name] = new Reference($decorator.'.inner');
         }

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Headway\Schedule;
 
 use Headway\Job\JobDescriber;
+use Headway\Job\PolicyResolver;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
+use Symfony\Component\Scheduler\Trigger\JitterTrigger;
 use Symfony\Contracts\Cache\CacheInterface;
 
 /**
@@ -28,6 +30,8 @@ final class HostScheduleDecorator implements ScheduleProviderInterface
         private readonly JobDescriber $describer,
         private readonly CacheInterface $state,
         private readonly ?LockFactory $locks = null,
+        private readonly PolicyResolver $policies = new PolicyResolver(),
+        private readonly string $environment = 'prod',
     ) {
     }
 
@@ -70,7 +74,12 @@ final class HostScheduleDecorator implements ScheduleProviderInterface
         $messages = [];
         foreach ($host->getRecurringMessages() as $message) {
             $job = $this->describer->describe($this->name, $message);
-            $messages[] = RecurringMessage::trigger($message->getTrigger(), new PlannedRunProvider($job, $this->planner));
+            $policies = $this->policies->for($job->id);
+            if (!$policies->runsIn($this->environment)) {
+                continue;
+            }
+            $trigger = $policies->jitter > 0 ? new JitterTrigger($message->getTrigger(), $policies->jitter) : $message->getTrigger();
+            $messages[] = RecurringMessage::trigger($trigger, new PlannedRunProvider($job, $this->planner));
         }
         if ([] !== $messages) {
             $schedule->add(...$messages);

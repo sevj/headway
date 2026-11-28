@@ -9,6 +9,7 @@ use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Job\JobCatalog;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * @internal
@@ -23,6 +24,8 @@ final readonly class HealthChecks
         private int $grace = 120,
         private int $heartbeatTimeout = 90,
         private int $pausedDays = 7,
+        private ?object $state = null,
+        private ?LockFactory $locks = null,
     ) {
     }
 
@@ -37,6 +40,8 @@ final readonly class HealthChecks
             $this->recent(ExecutionStatus::Failed, 'failed', 'failed runs'),
             $this->recent(ExecutionStatus::Missed, 'missed', 'missed runs'),
             $this->paused(),
+            $this->state(),
+            $this->lock(),
         ];
     }
 
@@ -92,6 +97,36 @@ final readonly class HealthChecks
         return 0 === $count
             ? new HealthCheck($id, ucfirst($label), HealthCheck::OK, \sprintf('No %s in the last 24 h.', $label), 'health.detail.'.$id, ['%count%' => 0])
             : new HealthCheck($id, ucfirst($label), HealthCheck::WARNING, \sprintf('%d %s in the last 24 h.', $count, 1 === $count ? rtrim($label, 's') : $label), 'health.detail.'.$id, ['%count%' => $count]);
+    }
+
+    private function state(): HealthCheck
+    {
+        $kind = StoreKind::ofCache($this->state);
+        $hosts = \count($this->executions->workerHosts($this->clock->now()->modify('-1 hour')));
+
+        return match (true) {
+            StoreKind::Memory === $kind => new HealthCheck('state', 'Schedule state', HealthCheck::CRITICAL, 'The schedule state is kept in memory: a restarted scheduler worker forgets where it stopped and never sees the runs it missed. Set headway.state_pool to a persistent cache pool.', 'health.detail.state_memory'),
+            StoreKind::Local === $kind && $hosts > 1 => new HealthCheck('state', 'Schedule state', HealthCheck::WARNING, \sprintf('The schedule state is kept on one server, but workers ran on %d hosts in the last hour (a container counts as a host): a scheduler worker on another server does not know where the first one stopped. Use a shared pool (Redis, database).', $hosts), 'health.detail.state_local_many', ['%count%' => $hosts]),
+            StoreKind::Local === $kind => new HealthCheck('state', 'Schedule state', HealthCheck::INFO, 'The schedule state is kept on this server: fine while one server runs the scheduler worker.', 'health.detail.state_local'),
+            StoreKind::Shared === $kind => new HealthCheck('state', 'Schedule state', HealthCheck::OK, 'The schedule state is kept in a shared store.', 'health.detail.state_shared'),
+            default => new HealthCheck('state', 'Schedule state', HealthCheck::INFO, 'Headway cannot tell whether the schedule state is shared between servers.', 'health.detail.state_unknown'),
+        };
+    }
+
+    private function lock(): HealthCheck
+    {
+        if (null === $this->locks) {
+            return new HealthCheck('lock', 'Lock', HealthCheck::WARNING, 'Locking is off (headway.lock_factory: null): two scheduler workers both send every run, and runs of a job may overlap.', 'health.detail.lock_off');
+        }
+        $kind = StoreKind::ofLocks($this->locks);
+        $hosts = \count($this->executions->workerHosts($this->clock->now()->modify('-1 hour')));
+
+        return match (true) {
+            StoreKind::Memory === $kind => new HealthCheck('lock', 'Lock', HealthCheck::WARNING, 'Locks are kept in each worker\'s memory: they keep neither two scheduler workers nor two runs of a job apart.', 'health.detail.lock_memory'),
+            StoreKind::Local === $kind && $hosts > 1 => new HealthCheck('lock', 'Lock', HealthCheck::WARNING, \sprintf('Locks are local to one server, but workers ran on %d hosts in the last hour (a container counts as a host): they do not keep the servers apart. Use a shared lock store (Redis, database).', $hosts), 'health.detail.lock_local_many', ['%count%' => $hosts]),
+            StoreKind::Local === $kind => new HealthCheck('lock', 'Lock', HealthCheck::INFO, 'Locks are local to this server: fine while one server runs the workers.', 'health.detail.lock_local'),
+            default => new HealthCheck('lock', 'Lock', HealthCheck::OK, 'Locks are kept in a shared store.', 'health.detail.lock_shared'),
+        };
     }
 
     private function paused(): HealthCheck

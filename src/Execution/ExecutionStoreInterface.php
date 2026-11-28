@@ -23,6 +23,11 @@ interface ExecutionStoreInterface
     public function cancel(string $executionId, string $note): void;
 
     /**
+     * Cancels an execution an operator asked to stop, if it still can be (see Execution::isCancellable()).
+     */
+    public function cancelByOperator(string $executionId, string $operator): bool;
+
+    /**
      * Records what a run started in another product; the run stays running until that work ends.
      */
     public function attachStarted(string $executionId, string $reference): void;
@@ -85,6 +90,13 @@ interface ExecutionStoreInterface
      * @return array<string, int> count by status of the executions scheduled since $since
      */
     public function countByStatus(\DateTimeImmutable $since): array;
+
+    /**
+     * The servers the workers that started runs since $since ran on.
+     *
+     * @return list<string>
+     */
+    public function workerHosts(\DateTimeImmutable $since): array;
 
     public function prune(\DateTimeImmutable $before, \DateTimeImmutable $failuresBefore): int;
 }

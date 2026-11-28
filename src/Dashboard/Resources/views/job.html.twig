@@ -19,7 +19,7 @@
 {% if paused %}{{ hw.post('headway_job_resume', job.id, 'job.resume'|trans, 'play-circle') }}{% else %}{{ hw.post('headway_job_pause', job.id, 'job.pause'|trans, 'pause') }}{% endif %}
 {% endif %}
 {% if can_admin and target %}
-<a class="sy-btn" href="{{ path('headway_job_new', {name: target.name, target: target.targetId, schedule: target.schedule, overlap: policies.overlap.value, missed: policies.missed.value, max_duration: policies.maxDuration, timezone: target.timezone}) }}">{{ sy_icon('sliders', 14) }}{{ 'job.edit'|trans }}</a>
+<a class="sy-btn" href="{{ path('headway_job_new', {name: target.name, target: target.targetId, schedule: target.schedule, overlap: policies.overlap.value, missed: policies.missed.value, max_duration: policies.maxDuration, timezone: target.timezone, jitter: policies.jitter ?: null, environments: policies.environments ? policies.environments|join(',') : null}) }}">{{ sy_icon('sliders', 14) }}{{ 'job.edit'|trans }}</a>
 {{ hw.post('headway_job_delete', job.id, 'job.delete'|trans, 'x', 'sy-btn dng') }}
 {% endif %}
 </div>
@@ -42,6 +42,8 @@
 <span>{{ 'job.overlap'|trans }}</span><span>{{ ('policy.overlap.' ~ policies.overlap.value)|trans }}</span>
 <span>{{ 'job.missed'|trans }}</span><span>{{ ('policy.missed.' ~ policies.missed.value)|trans }}</span>
 <span>{{ 'job.max_duration'|trans }}</span><span>{{ policies.maxDuration ? hw.duration(policies.maxDuration * 1000) : 'job.none'|trans }}</span>
+<span>{{ 'job.jitter'|trans }}</span><span>{{ policies.jitter > 0 ? 'job.jitter_value'|trans({'%seconds%': policies.jitter}) : 'job.none'|trans }}</span>
+<span>{{ 'job.environments'|trans }}</span><span>{{ policies.environments ? policies.environments|join(', ') : 'job.every_environment'|trans }}{% if not policies.runsIn(environment) %} <span class="sy-badge off">{{ 'job.not_here'|trans({'%environment%': environment})|upper }}</span>{% endif %}</span>
 <span>{{ 'job.transport'|trans }}</span><span>{{ job.inline ? 'job.inline'|trans : (job.transports ? job.transports|join(', ') : 'headway_jobs') }}</span>
 </div>
 </section>

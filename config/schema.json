@@ -1470,14 +1470,28 @@
                                 "minimum": 1,
                                 "default": null,
                                 "description": "Seconds; a run past it is flagged too long."
+                            },
+                            "jitter": {
+                                "$ref": "#/$defs/types/integer",
+                                "minimum": 0,
+                                "default": 0,
+                                "description": "Seconds; each run starts after a random delay up to this."
                             }
                         },
                         "additionalProperties": false,
                         "default": {
                             "overlap": "skip",
                             "missed": "run_once",
-                            "max_duration": null
+                            "max_duration": null,
+                            "jitter": 0
                         }
+                    },
+                    "job_ids": {
+                        "$ref": "#/$defs/types/object_null",
+                        "additionalProperties": {
+                            "$ref": "#/$defs/types/scalar"
+                        },
+                        "description": "Ids the application pins, keyed by the id Headway gives (\"command:app:import --source=erp\": nightly_import), so a job keeps its history when its arguments change."
                     },
                     "product_tasks": {
                         "$ref": "#/$defs/types/object_null",
@@ -1537,6 +1551,18 @@
                                     "$ref": "#/$defs/types/integer_null",
                                     "minimum": 1,
                                     "default": null
+                                },
+                                "jitter": {
+                                    "$ref": "#/$defs/types/integer_null",
+                                    "minimum": 0,
+                                    "default": null
+                                },
+                                "environments": {
+                                    "$ref": "#/$defs/types/array_null",
+                                    "items": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "description": "The kernel environments the job runs in; empty for every one."
                                 }
                             },
                             "additionalProperties": false

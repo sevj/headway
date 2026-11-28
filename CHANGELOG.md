@@ -8,6 +8,34 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+### Added
+- Operators cancel a run from its page: a run waiting in the queue never runs, and a run that follows
+  work started in another product stops following it (that work keeps going there). A run going on in
+  a worker cannot be stopped from the screens, so it has no Cancel button. The confirmation says which.
+- The jobs and executions lists refresh every 10 seconds, with a Pause button.
+- Commands marked `#[AsSchedulableCommand]` become targets that suite admins can schedule, with only
+  the options the attribute lists; their type and choices are checked, and Headway runs the command in
+  the job worker and records its output like any command.
+- Health checks tell where the schedule state and the locks live: in memory (state: critical; locks:
+  warning), on one server (fine on one host, a warning when workers ran on several hosts in the last
+  hour), or shared. Locking turned off is a warning.
+- Two policies per job: `jitter` (each run starts after a random delay up to N seconds) and
+  `environments` (the kernel environments the job runs in), under `headway.defaults`, `headway.jobs`,
+  and on jobs on targets (`headway:schedule --jitter --environment`, and the form).
+- `headway.job_ids` pins a job's id ("command:app:import --source=erp": nightly_import), so its history
+  stays when its arguments change.
+
+### Changed
+- The day's timeline names each job's schedule in words, and draws the next runs of jobs every 15
+  minutes or more often as a dotted line instead of dense marks. The duration bars of successful runs
+  are green.
+
+### Upgrade notes
+- Run `bin/console headway:setup` (or put `headway:setup --dump-sql` in a migration): it adds the
+  `jitter` and `environments` columns to `headway_job`.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added
