@@ -84,6 +84,21 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('fake.workflow.sync', $form);
     }
 
+    public function testOtherProductsLinkToAnExecutionThroughItsReference(): void
+    {
+        $id = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Manual, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $catalog = self::getContainer()->get(\Headway\Job\JobCatalog::class);
+        $router = self::getContainer()->get('router');
+        \assert($catalog instanceof \Headway\Job\JobCatalog && $router instanceof \Symfony\Component\Routing\Generator\UrlGeneratorInterface);
+        $resolver = new \Headway\Dashboard\HeadwayReferenceResolver($this->storage, $catalog, $router);
+
+        $resolved = $resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('headway', 'execution', $id));
+        self::assertSame('/switchyard/headway/executions/'.$id, $resolved?->url);
+        self::assertSame('Headway · app:import --source=erp · 2026-11-28 14:00', $resolved->label);
+        self::assertNull($resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('headway', 'execution', 'gone')));
+        self::assertNull($resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('fluxx', 'run', $id)));
+    }
+
     public function testTheScreensAreInFrench(): void
     {
         $this->browser->request('GET', '/switchyard/headway/jobs', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);

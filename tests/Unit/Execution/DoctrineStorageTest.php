@@ -85,6 +85,28 @@ final class DoctrineStorageTest extends StorageTestCase
         self::assertNotNull($this->storage->get($oldFailure));
     }
 
+    public function testSavingAnUnchangedJobOnATargetDoesNotReloadIt(): void
+    {
+        $job = new \Headway\Execution\TargetJob('sync_2min', 'fluxx.workflow.catalog_sync', '2 minutes', ['channel' => 'shopify']);
+        $this->storage->saveTargetJob($job);
+        $version = $this->storage->targetJobsVersion();
+
+        $this->clock->sleep(5);
+        $this->storage->saveTargetJob($job);
+        self::assertSame($version, $this->storage->targetJobsVersion(), 'saving the same definition again changes nothing');
+
+        $this->storage->saveTargetJob(new \Headway\Execution\TargetJob('sync_2min', 'fluxx.workflow.catalog_sync', '5 minutes', ['channel' => 'shopify']));
+        self::assertNotSame($version, $this->storage->targetJobsVersion());
+    }
+
+    public function testIntervalsRunAtFixedTimesWheneverTheScheduleIsBuilt(): void
+    {
+        $provider = new \Symfony\Component\Scheduler\Trigger\CallbackMessageProvider(static fn (): array => []);
+        $trigger = \Headway\Job\ScheduleExpression::recurring('2 minutes', $provider)->getTrigger();
+
+        self::assertSame('14:08:00', $trigger->getNextRunDate($this->at('14:06:17'))?->format('H:i:s'));
+    }
+
     public function testSetupIsIdempotent(): void
     {
         self::assertSame([], $this->storage->setupSql());
