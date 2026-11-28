@@ -112,6 +112,11 @@ jobs:
     empty: 'No job yet: no Symfony schedule declares a task Headway reads, no product declares maintenance tasks, and no target was scheduled.'
     foot: failing and missed first, then by next run
 job:
+    jitter: Jitter
+    jitter_value: 'up to %seconds% s'
+    environments: Environments
+    every_environment: every one
+    not_here: 'not in %environment%'
     from:
         code: 'from the code · schedule %schedule%'
         product: 'a product''s maintenance task · %schedule%'
@@ -232,13 +237,13 @@ health:
         failed: '{0} No failed runs in the last 24 h.|{1} 1 failed run in the last 24 h.|]1,Inf[ %count% failed runs in the last 24 h.'
         missed: '{0} No missed runs in the last 24 h.|{1} 1 missed run in the last 24 h.|]1,Inf[ %count% missed runs in the last 24 h.'
         state_memory: 'The schedule state is kept in memory: a restarted scheduler worker forgets where it stopped and never sees the runs it missed. Set headway.state_pool to a persistent cache pool.'
-        state_local_many: 'The schedule state is kept on one server, but workers ran on %count% servers: a scheduler worker on another server does not know where the first one stopped. Use a shared pool (Redis, database).'
+        state_local_many: 'The schedule state is kept on one server, but workers ran on %count% hosts in the last hour (a container counts as a host): a scheduler worker on another server does not know where the first one stopped. Use a shared pool (Redis, database).'
         state_local: 'The schedule state is kept on this server: fine while one server runs the scheduler worker.'
         state_shared: The schedule state is kept in a shared store.
         state_unknown: Headway cannot tell whether the schedule state is shared between servers.
         lock_off: 'Locking is off (headway.lock_factory: null): two scheduler workers both send every run, and runs of a job may overlap.'
         lock_memory: 'Locks are kept in each worker''s memory: they keep neither two scheduler workers nor two runs of a job apart.'
-        lock_local_many: 'Locks are local to one server, but workers ran on %count% servers: they do not keep the servers apart. Use a shared lock store (Redis, database).'
+        lock_local_many: 'Locks are local to one server, but workers ran on %count% hosts in the last hour (a container counts as a host): they do not keep the servers apart. Use a shared lock store (Redis, database).'
         lock_local: 'Locks are local to this server: fine while one server runs the workers.'
         lock_shared: Locks are kept in a shared store.
         paused_none: 'No job paused for more than %days% days.'
@@ -267,6 +272,8 @@ job_new:
     missed_help: when the scheduler worker was down
     max_help: seconds; a run past it is flagged too long
     timezone: Timezone
+    jitter_help: seconds; each run starts after a random delay up to this, to spread jobs set at the same minute
+    environments_help: 'the kernel environments it runs in, separated by commas; empty for every one'
     save: Save the job
     cancel: Cancel
     error:

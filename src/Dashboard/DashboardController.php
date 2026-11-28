@@ -47,6 +47,7 @@ final readonly class DashboardController
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
         private HealthChecks $health,
+        private string $environment = 'prod',
     ) {
     }
 
@@ -105,7 +106,13 @@ final readonly class DashboardController
                 self::text($values, 'target'),
                 $schedule,
                 $parameters,
-                new Policies(OverlapPolicy::from(self::text($values, 'overlap') ?: 'skip'), MissedRunPolicy::from(self::text($values, 'missed') ?: 'skip'), ctype_digit($maxDuration) ? (int) $maxDuration : null),
+                new Policies(
+                    OverlapPolicy::from(self::text($values, 'overlap') ?: 'skip'),
+                    MissedRunPolicy::from(self::text($values, 'missed') ?: 'skip'),
+                    ctype_digit($maxDuration) ? (int) $maxDuration : null,
+                    ctype_digit(self::text($values, 'jitter')) ? (int) self::text($values, 'jitter') : 0,
+                    array_values(array_filter(array_map(trim(...), explode(',', self::text($values, 'environments'))))),
+                ),
                 $timezone,
                 $this->access->operator(),
             );
@@ -124,7 +131,7 @@ final readonly class DashboardController
         $this->access->require(Access::VIEW);
         $job = $this->board->job($id) ?? throw new NotFoundHttpException(\sprintf('No job "%s".', $id));
 
-        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN)]);
+        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment]);
     }
 
     #[Route('/jobs/{id}/run', name: 'headway_job_run', requirements: ['id' => '.+'], methods: ['POST'])]
