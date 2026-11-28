@@ -81,6 +81,7 @@ class TestKernel extends Kernel
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->import(\dirname(__DIR__, 2).'/config/routes.php');
+        $routes->import('.', 'switchyard');
     }
 
     protected function configureContainer(ContainerConfigurator $container): void

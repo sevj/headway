@@ -21,8 +21,12 @@ use Headway\Dashboard\AccessVoter;
 use Headway\Dashboard\Board;
 use Headway\Dashboard\DashboardController;
 use Headway\Dashboard\HeadwayReferenceResolver;
+use Headway\Dashboard\Suite\HeadwayActivity;
+use Headway\Dashboard\Suite\HeadwayHealth;
 use Headway\Dashboard\Suite\HeadwayNavigation;
 use Headway\Dashboard\Suite\HeadwayProduct;
+use Headway\Dashboard\Suite\HeadwaySearch;
+use Headway\Dashboard\Suite\HeadwaySummary;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\ExecutionStoreInterface;
@@ -46,6 +50,7 @@ use Headway\Schedule\Planner;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
+use Switchyard\Kit\Health\HealthCheckProviderInterface;
 use Switchyard\Kit\Product\ProductInterface;
 use Switchyard\Ui\Form\FormGuard;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
@@ -332,6 +337,12 @@ final class HeadwayBundle extends AbstractBundle
         $services->set(HeadwayReferenceResolver::class)
             ->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('router')])
             ->tag('switchyard.reference_resolver');
+        if (interface_exists(HealthCheckProviderInterface::class)) {
+            $services->set(HeadwayHealth::class)->args([service(HealthChecks::class), service('translator'), service('router')])->tag('switchyard.health');
+            $services->set(HeadwaySummary::class)->args([service(Board::class), service('translator'), service('router')])->tag('switchyard.summary');
+            $services->set(HeadwayActivity::class)->args([service(Board::class), service(JobCatalog::class), service('translator'), service('router')])->tag('switchyard.activity');
+            $services->set(HeadwaySearch::class)->args([service(Board::class), service(Access::class), service('translator'), service('router')])->tag('switchyard.search');
+        }
         $services->set(HeadwayNavigation::class)->args([service(Board::class), service(HealthChecks::class)])->tag('switchyard.navigation');
 
         if (true === $builder->getParameter(self::SECURITY)) {

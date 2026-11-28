@@ -3,7 +3,15 @@ nav:
     today: Aujourd'hui
     executions: Exécutions
     health: Santé
+summary:
+    next: 'prochain : %job%'
+activity:
+    failed: '%job% a échoué'
+    missed: '{1} %job% a manqué un run|]1,Inf[ %job% a manqué %count% runs'
+    too_long: '%job% a dépassé sa durée max'
+    manual: '%job% a été lancé à la main'
 search:
+    job: job
     placeholder: Filtrer par nom, commande ou cible
 source:
     code: code

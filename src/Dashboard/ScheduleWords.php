@@ -81,10 +81,10 @@ final class ScheduleWords
      */
     private static function every(string $expression): ?array
     {
-        if (1 !== preg_match('/^every (\d+) seconds?$/', $expression, $m)) {
+        if (1 !== preg_match('/^every (\d+) (second|minute|hour|day|week)s?$/', $expression, $m)) {
             return null;
         }
-        $seconds = (int) $m[1];
+        $seconds = (int) $m[1] * ['second' => 1, 'minute' => 60, 'hour' => 3600, 'day' => 86400, 'week' => 604800][$m[2]];
 
         return match (true) {
             0 === $seconds % 86400 => ['key' => 'schedule.every_n_days', 'params' => ['%count%' => intdiv($seconds, 86400)]],
