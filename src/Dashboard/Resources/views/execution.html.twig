@@ -1,0 +1,45 @@
+{% extends '@Headway/layout.html.twig' %}
+{% trans_default_domain 'headway' %}
+{% import '@Headway/_macros.html.twig' as hw %}
+
+{% block title %}{{ 'execution.title'|trans({'%id%': execution.id}) }}{% endblock %}
+{% block crumbs %}<a href="{{ path('headway_jobs') }}">headway</a> <span class="slash">/</span> <a href="{{ path('headway_executions') }}">{{ 'executions.crumb'|trans }}</a> <span class="slash">/</span> <span class="here">{{ execution.id }}</span>{% endblock %}
+
+{% block body %}
+<div class="sy-head">
+<div><h1>{{ job ? job.label : execution.jobId }} {{ hw.badge(execution.status, true) }}</h1>
+<div class="sub">{{ 'execution.sub'|trans({'%id%': execution.id}) }} · {{ hw.trigger(execution) }}{% if execution.worker %} · {{ 'execution.worker'|trans({'%worker%': execution.worker}) }}{% endif %}</div></div>
+<div class="sy-actions">
+{% if job and can_operate %}{{ hw.post('headway_job_run', job.id, 'execution.run_again'|trans, 'relaunch') }}{% endif %}
+{% if job %}<a class="sy-btn" href="{{ path('headway_job', {id: job.id}) }}">{{ 'execution.open_job'|trans }}</a>{% endif %}
+</div>
+</div>
+
+<div class="sy-stats">
+<div class="sy-stat"><div class="sy-th">{{ 'col.scheduled'|trans }}</div><div class="v">{{ execution.scheduledAt|date('H:i:s') }} <small>{{ execution.scheduledAt|date('Y-m-d') }}</small></div></div>
+<div class="sy-stat"><div class="sy-th">{{ 'col.started'|trans }}</div><div class="v">{% if execution.startedAt %}{{ execution.startedAt|date('H:i:s') }} <small>+{{ execution.startedAt.timestamp - execution.scheduledAt.timestamp }} s</small>{% else %}—{% endif %}</div></div>
+<div class="sy-stat"><div class="sy-th">{{ 'col.duration'|trans }}</div><div class="v">{{ hw.duration(execution.durationMs) }}</div></div>
+<div class="sy-stat"><div class="sy-th">{{ 'execution.exit_code'|trans }}</div><div class="v{{ execution.exitCode ? ' bad' : '' }}">{{ execution.exitCode ?? '—' }}</div></div>
+</div>
+
+{% if execution.note %}<div class="sy-notice{{ execution.status.value in ['missed', 'too_long'] ? ' warning' : '' }}"><span class="sy-dot {{ execution.status.tone }}"></span><div>{% include '@Headway/_outcome.html.twig' %}</div></div>{% endif %}
+
+<div class="hw-cols">
+<section class="sy-panel">
+<div class="sy-ph"><h2>{{ execution.errorMessage ? 'execution.error'|trans : 'execution.details'|trans }}</h2></div>
+<div class="sy-kv" style="padding: 16px 20px">
+{% if execution.errorClass %}<span>{{ 'execution.class'|trans }}</span><span>{{ execution.errorClass }}</span>{% endif %}
+{% if execution.errorMessage %}<span>{{ 'execution.message'|trans }}</span><span>{{ execution.errorMessage }}</span>{% endif %}
+<span>{{ 'col.trigger'|trans }}</span><span>{{ hw.trigger(execution) }}</span>
+<span>{{ 'job.parameters'|trans }}</span><span>{% for name, value in execution.parameters %}{{ name }} = {{ value is iterable ? value|json_encode : value }}{{ not loop.last ? ' · ' : '' }}{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endfor %}</span>
+<span>{{ 'execution.started_work'|trans }}</span><span>{% if execution.startedRef %}{{ execution.startedRef }}{% else %}<span class="sy-mu">{{ 'execution.nothing_started'|trans }}</span>{% endif %}</span>
+{% if execution.missedCount > 1 %}<span>{{ 'execution.missed'|trans }}</span><span>{{ 'outcome.missed_group'|trans({'%count%': execution.missedCount, '%until%': execution.missedUntil|date('H:i')}) }}</span>{% endif %}
+{% if execution.overran %}<span>{{ 'job.max_duration'|trans }}</span><span>{{ 'execution.overran'|trans }}</span>{% endif %}
+</div>
+</section>
+<section class="sy-panel">
+<div class="sy-ph"><h2>{{ 'execution.output'|trans }} <small>{{ 'execution.output_sub'|trans }}</small></h2>{% if execution.output %}<button class="sy-btn sm ghost" type="button" data-copy="{{ execution.output }}">{{ sy_icon('copy', 14) }}<span data-copy-label data-done="{{ 'execution.copied'|trans }}">{{ 'execution.copy'|trans }}</span></button>{% endif %}</div>
+{% if execution.output %}<pre class="sy-code">{{ execution.output }}</pre>{% else %}<div class="sy-empty">{{ 'execution.no_output'|trans }}</div>{% endif %}
+</section>
+</div>
+{% endblock %}

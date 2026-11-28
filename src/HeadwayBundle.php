@@ -16,6 +16,12 @@ use Headway\Command\ScheduleCommand;
 use Headway\Command\SetupCommand;
 use Headway\Command\TargetsCommand;
 use Headway\Command\UnscheduleCommand;
+use Headway\Dashboard\Access;
+use Headway\Dashboard\AccessVoter;
+use Headway\Dashboard\Board;
+use Headway\Dashboard\DashboardController;
+use Headway\Dashboard\Suite\HeadwayNavigation;
+use Headway\Dashboard\Suite\HeadwayProduct;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\ExecutionStoreInterface;
@@ -39,12 +45,15 @@ use Headway\Schedule\Planner;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
+use Switchyard\Kit\Product\ProductInterface;
+use Switchyard\Ui\Form\FormGuard;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
+use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -71,12 +80,29 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 final class HeadwayBundle extends AbstractBundle
 {
     public const string PRODUCT_SCHEDULE = 'headway';
+    private const string DASHBOARD = 'headway.dashboard_available';
 
     protected string $extensionAlias = 'headway';
 
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new DecorateSchedulesPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -16);
+    }
+
+    public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
+    {
+        $dashboard = $builder->hasExtension('twig') && $builder->hasExtension('switchyard_ui') && interface_exists(ProductInterface::class);
+        $builder->setParameter(self::DASHBOARD, $dashboard);
+        if (!$dashboard) {
+            return;
+        }
+
+        $builder->prependExtensionConfig('twig', ['paths' => [__DIR__.'/Dashboard/Resources/views' => 'Headway']]);
+        $builder->prependExtensionConfig('framework', ['translator' => ['paths' => [__DIR__.'/Dashboard/Resources/translations']]]);
+        $builder->prependExtensionConfig('switchyard_ui', [
+            'route_prefixes' => ['headway_'],
+            'asset_packages' => ['headway' => __DIR__.'/Dashboard/Resources/public'],
+        ]);
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -251,6 +277,10 @@ final class HeadwayBundle extends AbstractBundle
             $config['missed_run_grace'],
         ]);
 
+        if (true === $builder->getParameter(self::DASHBOARD)) {
+            $this->loadDashboard($container, $builder);
+        }
+
         $services->set(SetupCommand::class)->args([service(DoctrineStorage::class)])->tag('console.command');
         $services->set(ListCommand::class)->args([service(JobCatalog::class), service(ExecutionStoreInterface::class), service(JobStateStoreInterface::class), service('clock')])->tag('console.command');
         $services->set(RunCommand::class)->args([service(JobCatalog::class), service(Planner::class), service('messenger.default_bus'), service('clock')])->tag('console.command');
@@ -263,5 +293,43 @@ final class HeadwayBundle extends AbstractBundle
         $services->set(TargetsCommand::class)->args([service(TargetRegistry::class)])->tag('console.command');
         $services->set(ScheduleCommand::class)->args([service(TargetRegistry::class), service(TargetJobStoreInterface::class), service('clock')])->tag('console.command');
         $services->set(UnscheduleCommand::class)->args([service(TargetJobStoreInterface::class)])->tag('console.command');
+    }
+
+    private function loadDashboard(ContainerConfigurator $container, ContainerBuilder $builder): void
+    {
+        $services = $container->services();
+        $services->set(Access::class)->args([service('security.authorization_checker')->nullOnInvalid(), service('security.token_storage')->nullOnInvalid()]);
+        $services->set(Board::class)->args([
+            service(JobCatalog::class),
+            service(ExecutionStoreInterface::class),
+            service(JobStateStoreInterface::class),
+            service(PolicyResolver::class),
+            service('clock'),
+            service(TargetJobStoreInterface::class),
+            service(TargetRegistry::class),
+        ]);
+        $services->set(DashboardController::class)
+            ->public()
+            ->args([
+                service(Board::class),
+                service(Access::class),
+                service('twig'),
+                service('router'),
+                service(FormGuard::class),
+                service(JobCatalog::class),
+                service(Planner::class),
+                service('messenger.default_bus'),
+                service(JobStateStoreInterface::class),
+                service(TargetJobStoreInterface::class),
+                service(TargetRegistry::class),
+                service(HealthChecks::class),
+            ])
+            ->tag('controller.service_arguments');
+        $services->set(HeadwayProduct::class)->tag('switchyard.product');
+        $services->set(HeadwayNavigation::class)->args([service(Board::class), service(HealthChecks::class)])->tag('switchyard.navigation');
+
+        if (class_exists(Voter::class) && $builder->hasExtension('security')) {
+            $services->set(AccessVoter::class)->args([service('security.access.decision_manager')])->tag('security.voter');
+        }
     }
 }

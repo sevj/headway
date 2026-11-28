@@ -1,0 +1,36 @@
+{% extends '@Headway/layout.html.twig' %}
+{% trans_default_domain 'headway' %}
+
+{% block title %}{{ 'job_new.title'|trans }}{% endblock %}
+{% block crumbs %}<a href="{{ path('headway_jobs') }}">headway</a> <span class="slash">/</span> <a href="{{ path('headway_jobs') }}">{{ 'jobs.crumb'|trans }}</a> <span class="slash">/</span> <span class="here">{{ 'job_new.crumb'|trans }}</span>{% endblock %}
+
+{% block body %}
+{% set chosen = values.target ?? (targets|first ? (targets|first).id : '') %}
+<div class="sy-head">
+<div><h1>{{ 'job_new.title'|trans }}</h1><div class="sub">{{ 'job_new.sub'|trans }}</div></div>
+</div>
+
+{% if error %}<div class="sy-notice bad"><span class="sy-dot bad"></span><div>{{ error|trans }}</div></div>{% endif %}
+
+{% if targets is empty %}
+<section class="sy-panel"><div class="sy-empty">{{ 'job_new.no_targets'|trans }}</div></section>
+{% else %}
+<section class="sy-panel sy-form-panel">
+<div class="sy-ph"><h2>{{ 'job_new.job'|trans }}</h2></div>
+<form class="sy-form" method="post" action="{{ path('headway_job_create') }}" style="padding: 18px 20px">
+<input type="hidden" name="_token" value="{{ sy_token('headway_job_create') }}">
+<div class="sy-field"><label for="hw-target">{{ 'job_new.target'|trans }}</label><select id="hw-target" name="target">{% for target in targets %}<option value="{{ target.id }}"{{ target.id == chosen ? ' selected' : '' }}>{{ target.label }} · {{ target.id }}</option>{% endfor %}</select><small>{{ 'job_new.target_help'|trans }}</small></div>
+<div class="sy-field"><label for="hw-name">{{ 'job_new.name'|trans }}</label><input id="hw-name" name="name" value="{{ values.name ?? '' }}" required pattern="[a-z0-9][a-z0-9_.\-]*"><small>{{ 'job_new.name_help'|trans }}</small></div>
+{% for target in targets %}{% if target.parameters %}
+<div class="sy-field"><label>{{ 'job_new.parameters'|trans({'%target%': target.label}) }}</label><div class="sy-kv">{% for parameter in target.parameters %}<span>{{ parameter.label }}{{ parameter.required ? ' *' : '' }}</span><span>{% if parameter.choices %}<select name="parameters[{{ parameter.name }}]"><option value=""></option>{% for choice in parameter.choices %}<option{{ (values.parameters[parameter.name] ?? parameter.default) == choice ? ' selected' : '' }}>{{ choice }}</option>{% endfor %}</select>{% else %}<input name="parameters[{{ parameter.name }}]" value="{{ values.parameters[parameter.name] ?? parameter.default }}">{% endif %}</span>{% endfor %}</div></div>
+{% endif %}{% endfor %}
+<div class="sy-field"><label for="hw-schedule">{{ 'job_new.schedule'|trans }}</label><input id="hw-schedule" name="schedule" value="{{ values.schedule ?? '' }}" required placeholder="0 6 * * *  ·  2 minutes"><small>{{ 'job_new.schedule_help'|trans }}</small></div>
+<div class="sy-field"><label>{{ 'job.overlap'|trans }}</label><div class="sy-segs" role="radiogroup">{% for value in ['skip', 'wait', 'allow'] %}<label class="sy-seg"><input type="radio" name="overlap" value="{{ value }}"{{ (values.overlap ?? 'skip') == value ? ' checked' : '' }}> {{ ('policy.overlap.' ~ value)|trans }}</label>{% endfor %}</div><small>{{ 'job_new.overlap_help'|trans }}</small></div>
+<div class="sy-field"><label>{{ 'job.missed'|trans }}</label><div class="sy-segs" role="radiogroup">{% for value in ['skip', 'run_once', 'run_all'] %}<label class="sy-seg"><input type="radio" name="missed" value="{{ value }}"{{ (values.missed ?? 'skip') == value ? ' checked' : '' }}> {{ ('policy.missed.' ~ value)|trans }}</label>{% endfor %}</div><small>{{ 'job_new.missed_help'|trans }}</small></div>
+<div class="sy-field"><label for="hw-max">{{ 'job.max_duration'|trans }}</label><input id="hw-max" name="max_duration" value="{{ values.max_duration ?? '' }}" inputmode="numeric" placeholder="300"><small>{{ 'job_new.max_help'|trans }}</small></div>
+<div class="sy-field"><label for="hw-tz">{{ 'job_new.timezone'|trans }}</label><input id="hw-tz" name="timezone" value="{{ values.timezone ?? '' }}" placeholder="{{ 'now'|date('e') }}"></div>
+<div class="sy-form-actions"><button class="sy-btn pri" type="submit">{{ 'job_new.save'|trans }}</button><a class="sy-btn ghost" href="{{ path('headway_jobs') }}">{{ 'job_new.cancel'|trans }}</a></div>
+</form>
+</section>
+{% endif %}
+{% endblock %}

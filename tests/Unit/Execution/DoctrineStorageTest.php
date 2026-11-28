@@ -60,7 +60,7 @@ final class DoctrineStorageTest extends StorageTestCase
         $execution = $this->storage->get($id);
         self::assertNotNull($execution);
         self::assertSame(ExecutionStatus::Running, $execution->status);
-        self::assertStringContainsString('started late', (string) $execution->note);
+        self::assertSame('started_late', $execution->note);
     }
 
     public function testPauseAndResume(): void

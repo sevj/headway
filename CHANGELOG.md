@@ -34,6 +34,11 @@ of `README.md` for the definition of the public API.
   `headway:targets`, `headway:schedule`, `headway:unschedule`. Such a job stays running until the work
   it started ends, and its overlap policy holds until then. A running scheduler worker reloads them.
 
+- The back office screens under `/switchyard/headway`, in the Switchyard shell, in English and
+  French: jobs, a job's page, today's timeline, executions, an execution's page, health, and the form
+  that schedules a target. Operators run, pause and resume jobs there; suite admins create and change
+  jobs on targets. Import `@HeadwayBundle/config/routes.php`.
+
 ### Upgrade notes
 - Create the tables with `bin/console headway:setup`, or put the output of
   `headway:setup --dump-sql` in a migration.

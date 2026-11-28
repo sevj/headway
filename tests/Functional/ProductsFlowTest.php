@@ -84,7 +84,7 @@ final class ProductsFlowTest extends KernelTestCase
         $this->cli('headway:detect');
         $ended = $this->storage()->get($runs[0]->executionId);
         self::assertSame(ExecutionStatus::Failed, $ended->status);
-        self::assertSame('fake:run:run-1 failed.', $ended->errorMessage);
+        self::assertSame('target_failed|fake:run:run-1', $ended->note);
     }
 
     /**

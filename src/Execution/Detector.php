@@ -41,7 +41,7 @@ final readonly class Detector
         }
 
         foreach ($this->executions->queuedBefore($now->modify(\sprintf('-%d seconds', $this->grace))) as $execution) {
-            $this->executions->markMissed($execution->id, \sprintf('no worker took it from the queue within %d s', $this->grace));
+            $this->executions->markMissed($execution->id, Note::make(Note::NOT_PICKED_UP, $this->grace));
             ++$found['missed'];
         }
 
@@ -67,10 +67,10 @@ final readonly class Detector
 
         return match ($status) {
             TargetStatus::Succeeded => $this->end($execution, new Outcome(true)),
-            TargetStatus::Failed => $this->end($execution, new Outcome(false, errorMessage: \sprintf('%s failed.', $reference))),
-            TargetStatus::Cancelled => $this->cancel($execution, \sprintf('%s was cancelled.', $reference)),
+            TargetStatus::Failed => $this->end($execution, new Outcome(false, note: Note::make(Note::TARGET_FAILED, $reference))),
+            TargetStatus::Cancelled => $this->cancel($execution, Note::make(Note::TARGET_CANCELLED, $reference)),
             TargetStatus::Running => false,
-            null => $this->cancel($execution, \sprintf('No installed product knows %s any more.', $reference)),
+            null => $this->cancel($execution, Note::make(Note::TARGET_UNKNOWN, $reference)),
         };
     }
 

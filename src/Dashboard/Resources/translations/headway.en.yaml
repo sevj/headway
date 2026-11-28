@@ -1,0 +1,240 @@
+nav:
+    jobs: Jobs
+    today: Today
+    executions: Executions
+    health: Health
+search:
+    placeholder: Filter by name, command or target
+source:
+    code: code
+    product: product
+    screens: screens
+trigger:
+    schedule: schedule
+    manual: manual
+    catch_up: catch-up
+status:
+    scheduled: scheduled
+    running: running
+    succeeded: succeeded
+    failed: failed
+    skipped_overlap: skipped · overlap
+    missed: missed
+    too_long: too long
+    cancelled: cancelled
+    paused: paused
+policy:
+    overlap:
+        skip: skip
+        wait: wait
+        allow: allow
+    missed:
+        skip: skip
+        run_once: run once
+        run_all: run all
+schedule:
+    expression: '%expression%'
+    every_minute: every minute
+    every_n_seconds: '{1} every second|]1,Inf[ every %count% seconds'
+    every_n_minutes: '{1} every minute|]1,Inf[ every %count% minutes'
+    every_n_minutes_between: 'every %count% minutes, %from%–%to%'
+    every_n_hours: '{1} every hour|]1,Inf[ every %count% hours'
+    every_n_days: '{1} every day|]1,Inf[ every %count% days'
+    every_hour_at: 'every hour at %minute%'
+    every_day_at: 'every day at %time%'
+    every_working_day_at: 'every working day at %time%'
+    every_weekday_at:
+        monday: 'every Monday at %time%'
+        tuesday: 'every Tuesday at %time%'
+        wednesday: 'every Wednesday at %time%'
+        thursday: 'every Thursday at %time%'
+        friday: 'every Friday at %time%'
+        saturday: 'every Saturday at %time%'
+        sunday: 'every Sunday at %time%'
+col:
+    scheduled: Scheduled
+    status: Status
+    duration: Duration
+    outcome: Outcome
+    trigger: Trigger
+    job: Job
+    started: Started
+note:
+    worker_down: the scheduler worker was not running
+    not_picked_up: 'no worker took it from the queue within %value% s'
+    started_late: 'started late: it was recorded as missed while it waited in the queue'
+    overlap: the previous run was still going
+    paused_while_queued: the job was paused while this run waited in the queue
+    target_failed: '%value% failed'
+    target_cancelled: '%value% was cancelled'
+    target_unknown: 'no installed product knows %value% any more'
+outcome:
+    missed_group: '%count% runs missed, until %until%'
+    started: 'started %ref%'
+jobs:
+    title: Jobs
+    crumb: jobs
+    sub: '%count% jobs · %code% from the code · %product% from products · %screens% from the screens · %paused% paused'
+    schedule_target: Schedule a target
+    figures:
+        runs: Runs · 24h
+        failed: Failed · 24h
+        missed: Missed · 24h
+        next: Next run
+    col:
+        job: Job · attention first
+        source: Source
+        schedule: Schedule
+        next: Next run
+        last: Last run
+        strip: 'Last %count% runs'
+    strip_label: 'the last %count% runs'
+    never: never ran
+    empty: 'No job yet: no Symfony schedule declares a task Headway reads, no product declares maintenance tasks, and no target was scheduled.'
+    foot: failing and missed first, then by next run
+job:
+    from:
+        code: 'from the code · schedule %schedule%'
+        product: 'a product''s maintenance task · %schedule%'
+        screens: 'created on a schedulable target · %schedule%'
+    created_by: 'created by %who% on %when%'
+    run_now: Run now
+    pause: Pause
+    resume: Resume
+    edit: Edit
+    delete: Delete
+    done:
+        ran: 'The run was sent to the job transport.'
+        paused: 'The job is paused: its scheduled runs are skipped until it is resumed.'
+        resumed: 'The job runs on its schedule again.'
+    paused_notice: 'Paused by %who% at %when%. Its scheduled runs are skipped; "Run now" still works.'
+    failed_in_a_row: 'Failed %count% times in a row.'
+    see_execution: see the execution
+    definition: Definition
+    read_only: 'read-only: changed in the code'
+    schedule: Schedule
+    target: Target
+    parameters: Parameters
+    runs: Runs
+    id: Job id
+    overlap: Overlap
+    missed: Missed runs
+    max_duration: Max duration
+    transport: Runs on
+    inline: the scheduler worker (Headway's own task)
+    none: none
+    next: 'Next %count% runs'
+    no_next: no run planned
+    history: History
+    history_sub: 'last %count% runs'
+    every_execution: every execution
+    durations: Duration of the last runs
+    durations_foot: 'bars: duration of each run, the longest or the maximum duration at the top'
+    no_history: This job has not run yet.
+executions:
+    title: Executions
+    crumb: executions
+    sub: '%count% shown · last %days% day(s)'
+    filter:
+        period: period
+        status: status
+        job: job
+    period:
+        1: 24 hours
+        7: 7 days
+        30: 30 days
+    any: any
+    show_frequent: show the successful runs of jobs every 5 min or more often
+    apply: Apply
+    empty: No execution matches.
+    foot_quiet: 'the successful runs of frequent jobs are hidden'
+    foot_all: every execution
+    limit: 200 at most, newest first
+execution:
+    title: 'Execution %id%'
+    sub: 'execution %id%'
+    worker: 'worker %worker%'
+    run_again: Run again
+    open_job: Open the job
+    exit_code: Exit code
+    error: Error
+    details: Details
+    class: Class
+    message: Message
+    started_work: Started
+    nothing_started: nothing in another product
+    missed: Missed
+    overran: ran past its maximum duration
+    output: Output
+    output_sub: the last lines
+    copy: Copy
+    copied: Copied
+    no_output: No output was recorded.
+today:
+    title: Today
+    crumb: today
+    day:
+        '-1': Yesterday
+        '0': Today
+        '1': Tomorrow
+    segment:
+        '-1': yesterday
+        '0': today
+        '1': tomorrow
+    choose_day: Day
+    now: 'now %time%'
+    timeline: Timeline
+    timeline_sub: past runs as bars, next runs as marks
+    legend:
+        warning: missed · too long
+    frequent: every 5 min or more often
+    empty: Nothing ran or runs this day.
+    foot: jobs that run every 5 min or more often are drawn as a band; their failures still show as bars
+health:
+    title: Health
+    crumb: health
+    sub: '%count% checks · %warnings% warnings · %criticals% critical'
+    check:
+        scheduler_worker: scheduler worker
+        job_transport: job transport
+        failed: failed runs
+        missed: missed runs
+        paused: paused jobs
+    detail:
+        worker_silent: '{1} No scheduler worker reads %schedules%: every job of it is missed. Run "%command%".|]1,Inf[ No scheduler worker reads %schedules%: every job of them is missed. Run "%command%".'
+        worker_ticking: 'Ticking: %schedules%'
+        transport_ok: Every run sent to the job transport was picked up.
+        transport_stuck: '{1} 1 run waited more than %grace% s for a worker (%job%). Is a worker consuming the job transport?|]1,Inf[ %count% runs waited more than %grace% s for a worker, the oldest for %job%. Is a worker consuming the job transport?'
+        failed: '{0} No failed runs in the last 24 h.|{1} 1 failed run in the last 24 h.|]1,Inf[ %count% failed runs in the last 24 h.'
+        missed: '{0} No missed runs in the last 24 h.|{1} 1 missed run in the last 24 h.|]1,Inf[ %count% missed runs in the last 24 h.'
+        paused_none: 'No job paused for more than %days% days.'
+        paused_long: 'Paused for more than %days% days: %jobs%.'
+    status:
+        ok: ok
+        info: info
+        warning: warning
+        critical: critical
+job_new:
+    title: Schedule a target
+    crumb: schedule a target
+    sub: only what a product or the application exposes can be scheduled · no command line
+    no_targets: 'No installed product offers schedulable targets. Fluxx exposes its workflows once sevj/switchyard-contracts is installed.'
+    job: Job
+    target: Target
+    target_help: what the installed products and the application let you start
+    name: Name
+    name_help: 'lower-case letters, digits, "_", "." and "-"; the same name changes the job'
+    parameters: 'Parameters of %target%'
+    schedule: Schedule
+    schedule_help: 'a cron expression ("0 6 * * *") or an interval ("2 minutes")'
+    overlap_help: 'skip: no new run while the previous one, or the work it started, is still going'
+    missed_help: when the scheduler worker was down
+    max_help: seconds; a run past it is flagged too long
+    timezone: Timezone
+    save: Save the job
+    cancel: Cancel
+    error:
+        target: Choose a target that an installed product offers.
+        timezone: This timezone does not exist.
+        schedule: 'This schedule is neither a cron expression ("0 6 * * *") nor an interval ("2 minutes").'
+        name: 'A name is lower-case letters, digits, "_", "." and "-".'

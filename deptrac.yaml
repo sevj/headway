@@ -26,15 +26,20 @@ deptrac:
       collectors:
         - type: classLike
           value: ^Headway\\Health\\.*
+    - name: Dashboard
+      collectors:
+        - type: classLike
+          value: ^Headway\\Dashboard\\.*
     - name: Command
       collectors:
         - type: classLike
           value: ^Headway\\Command\\.*
   ruleset:
-    Bundle: [Job, Execution, Runtime, Schedule, Health, Command]
+    Bundle: [Job, Execution, Runtime, Schedule, Health, Command, Dashboard]
     Job: ~
     Execution: [Job]
     Runtime: [Job, Execution]
     Schedule: [Job, Execution, Runtime]
     Health: [Job, Execution]
     Command: [Job, Execution, Schedule, Health]
+    Dashboard: [Job, Execution, Schedule, Health]
