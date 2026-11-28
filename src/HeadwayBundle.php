@@ -20,6 +20,7 @@ use Headway\Dashboard\Access;
 use Headway\Dashboard\AccessVoter;
 use Headway\Dashboard\Board;
 use Headway\Dashboard\DashboardController;
+use Headway\Dashboard\HeadwayReferenceResolver;
 use Headway\Dashboard\Suite\HeadwayNavigation;
 use Headway\Dashboard\Suite\HeadwayProduct;
 use Headway\Execution\Detector;
@@ -81,6 +82,7 @@ final class HeadwayBundle extends AbstractBundle
 {
     public const string PRODUCT_SCHEDULE = 'headway';
     private const string DASHBOARD = 'headway.dashboard_available';
+    private const string SECURITY = 'headway.security_available';
 
     protected string $extensionAlias = 'headway';
 
@@ -93,6 +95,7 @@ final class HeadwayBundle extends AbstractBundle
     {
         $dashboard = $builder->hasExtension('twig') && $builder->hasExtension('switchyard_ui') && interface_exists(ProductInterface::class);
         $builder->setParameter(self::DASHBOARD, $dashboard);
+        $builder->setParameter(self::SECURITY, class_exists(Voter::class) && $builder->hasExtension('security'));
         if (!$dashboard) {
             return;
         }
@@ -326,9 +329,12 @@ final class HeadwayBundle extends AbstractBundle
             ])
             ->tag('controller.service_arguments');
         $services->set(HeadwayProduct::class)->tag('switchyard.product');
+        $services->set(HeadwayReferenceResolver::class)
+            ->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('router')])
+            ->tag('switchyard.reference_resolver');
         $services->set(HeadwayNavigation::class)->args([service(Board::class), service(HealthChecks::class)])->tag('switchyard.navigation');
 
-        if (class_exists(Voter::class) && $builder->hasExtension('security')) {
+        if (true === $builder->getParameter(self::SECURITY)) {
             $services->set(AccessVoter::class)->args([service('security.access.decision_manager')])->tag('security.voter');
         }
     }

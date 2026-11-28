@@ -140,8 +140,12 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             'missed' => $job->policies->missed->value,
             'max_duration' => $job->policies->maxDuration,
             'timezone' => $job->timezone,
-            'updated_at' => $this->time($this->clock->now()),
         ];
+        $current = $this->connection->fetchAssociative(\sprintf('SELECT target_id, schedule, parameters, overlap, missed, max_duration, timezone FROM %s WHERE name = ?', $this->jobs), [$job->name]);
+        if (false !== $current && array_map($this->nullableString(...), $current) === array_map($this->nullableString(...), $values)) {
+            return;
+        }
+        $values['updated_at'] = $this->time($this->clock->now());
         if (0 === $this->connection->update($this->jobs, $values, ['name' => $job->name])) {
             $this->connection->insert($this->jobs, ['name' => $job->name, 'created_by' => mb_substr($job->createdBy, 0, 190), 'created_at' => $this->time($this->clock->now()), ...$values]);
         }

@@ -8,6 +8,20 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
+### Fixed
+- With the Security component installed, every screen answered 403, even to a suite admin: the voter
+  that grants Headway's permissions from the suite roles was never registered. It is now, and a test
+  application with a firewall checks each role.
+- Saving a job on a target with an unchanged definition (`headway:schedule` run again at each
+  deployment) no longer postpones its next run, and intervals now run at fixed times ("every 2 minutes"
+  at :00, :02…) instead of counting from the moment the scheduler worker built the schedule.
+
+### Added
+- `headway:execution:{id}` and `headway:job:{id}` references resolve to their pages, so a Fluxx run
+  started by Headway links back to the execution that started it.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

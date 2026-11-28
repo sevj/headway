@@ -14,6 +14,12 @@ use Symfony\Component\Scheduler\Trigger\MessageProviderInterface;
  */
 final class ScheduleExpression
 {
+    /**
+     * Intervals count from a fixed time, so "every 2 minutes" runs at :00, :02… whenever the scheduler
+     * worker builds the schedule, instead of drifting with each restart or change.
+     */
+    public const string ANCHOR = '2000-01-01T00:00:00+00:00';
+
     public static function isCron(string $expression): bool
     {
         return str_starts_with($expression, '@') || \count(preg_split('/\s+/', trim($expression)) ?: []) >= 5;
@@ -25,6 +31,6 @@ final class ScheduleExpression
             return RecurringMessage::cron($expression, $provider, $timezone);
         }
 
-        return RecurringMessage::every(ctype_digit($expression) ? (int) $expression : $expression, $provider);
+        return RecurringMessage::every(ctype_digit($expression) ? (int) $expression : $expression, $provider, new \DateTimeImmutable(self::ANCHOR));
     }
 }
