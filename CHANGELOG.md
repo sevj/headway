@@ -8,6 +8,12 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-28
+
+### Changed
+- Accepts sevj/switchyard-contracts 0.2 and 0.3 as well as 0.1, so a host can install the products that
+  need the newer contracts (Fluxx and Tollbooth link API calls with the runs they start through 0.2).
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
