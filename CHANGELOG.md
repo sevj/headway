@@ -8,6 +8,11 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-28
+
+### Fixed
+- The back office pages have Headway's favicon.
+
 ## [0.4.1] - 2026-11-28
 
 ### Changed
