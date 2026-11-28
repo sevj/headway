@@ -9,6 +9,7 @@ use Doctrine\DBAL\DriverManager;
 use Headway\HeadwayBundle;
 use Headway\Tests\Fixtures\App\Cleanup;
 use Headway\Tests\Fixtures\App\FakeProduct;
+use Headway\Tests\Fixtures\App\FakeSuiteProduct;
 use Headway\Tests\Fixtures\App\ImportCommand;
 use Switchyard\Kit\SwitchyardKitBundle;
 use Switchyard\Ui\SwitchyardUiBundle;
@@ -110,5 +111,6 @@ class TestKernel extends Kernel
         $services->set(ImportCommand::class);
         $services->set(Cleanup::class);
         $services->set(FakeProduct::class);
+        $services->set(FakeSuiteProduct::class);
     }
 }

@@ -8,6 +8,20 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Added
+- A job that belongs to another product of the suite shows it, with its mark, on every screen: the
+  product's maintenance tasks and the jobs on its targets (a Fluxx workflow) carry the product's mark
+  beside their name and a chip with its name in the jobs list, the job's page, the executions, an
+  execution's page and the day's timeline. What a run started there (a Fluxx run) is a link with the
+  product's mark on the execution's page.
+
+### Changed
+- On the suite's home page, Headway's card lists the next runs of the application's jobs and of the
+  jobs on targets, leaving out Headway's own and the products' maintenance tasks, and its figure labels
+  no longer wrap ("Failed 24 h"). Its group in the suite search is "Jobs".
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

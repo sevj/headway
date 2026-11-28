@@ -25,7 +25,7 @@
 {% for execution in executions %}
 <a class="sy-tr{{ execution.status.value == 'failed' ? ' bad' : (execution.status.value in ['missed', 'too_long'] ? ' warn' : '') }}" role="row" href="{{ path('headway_execution', {id: execution.id}) }}" data-search-text="{{ execution.jobId }}">
 <span role="cell"><span class="sy-cell-label">{{ 'col.scheduled'|trans }}</span>{{ execution.scheduledAt|date(days > 1 ? 'm-d H:i' : 'H:i:s') }}</span>
-<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'col.job'|trans }}</span><span class="strong">{{ labels[execution.jobId] ?? execution.jobId }}</span><small>{{ execution.jobId }}</small></span>
+<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'col.job'|trans }}</span><span class="strong hw-job">{% set product = headway_product_of(execution.jobId) %}{% if product %}{{ hw.mark(product) }}{% endif %}{{ labels[execution.jobId] ?? execution.jobId }}</span><small>{{ execution.jobId }}</small></span>
 <span role="cell"><span class="sy-cell-label">{{ 'col.status'|trans }}</span>{{ hw.badge(execution.status) }}</span>
 <span role="cell"><span class="sy-cell-label">{{ 'col.started'|trans }}</span>{{ execution.startedAt ? execution.startedAt|date('H:i:s') : '—' }}</span>
 <span role="cell" class="r"><span class="sy-cell-label">{{ 'col.duration'|trans }}</span>{{ hw.duration(execution.durationMs) }}</span>

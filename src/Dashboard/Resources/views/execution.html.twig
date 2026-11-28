@@ -7,8 +7,9 @@
 
 {% block body %}
 <div class="sy-head">
-<div><h1>{{ job ? job.label : execution.jobId }} {{ hw.badge(execution.status, true) }}</h1>
-<div class="sub">{{ 'execution.sub'|trans({'%id%': execution.id}) }} · {{ hw.trigger(execution) }}{% if execution.worker %} · {{ 'execution.worker'|trans({'%worker%': execution.worker}) }}{% endif %}</div></div>
+{% set product = headway_product_of(execution.jobId) %}
+<div><h1 class="hw-title">{% if product %}{{ hw.mark(product) }}{% endif %}{{ job ? job.label : execution.jobId }} {{ hw.badge(execution.status, true) }}</h1>
+<div class="sub">{% if product %}{{ hw.product(product) }} {% endif %}{{ 'execution.sub'|trans({'%id%': execution.id}) }} · {{ hw.trigger(execution) }}{% if execution.worker %} · {{ 'execution.worker'|trans({'%worker%': execution.worker}) }}{% endif %}</div></div>
 <div class="sy-actions">
 {% if job and can_operate %}{{ hw.post('headway_job_run', job.id, 'execution.run_again'|trans, 'relaunch') }}{% endif %}
 {% if job %}<a class="sy-btn" href="{{ path('headway_job', {id: job.id}) }}">{{ 'execution.open_job'|trans }}</a>{% endif %}
@@ -32,7 +33,7 @@
 {% if execution.errorMessage %}<span>{{ 'execution.message'|trans }}</span><span>{{ execution.errorMessage }}</span>{% endif %}
 <span>{{ 'col.trigger'|trans }}</span><span>{{ hw.trigger(execution) }}</span>
 <span>{{ 'job.parameters'|trans }}</span><span>{% for name, value in execution.parameters %}{{ name }} = {{ value is iterable ? value|json_encode : value }}{{ not loop.last ? ' · ' : '' }}{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endfor %}</span>
-<span>{{ 'execution.started_work'|trans }}</span><span>{% if execution.startedRef %}{{ execution.startedRef }}{% else %}<span class="sy-mu">{{ 'execution.nothing_started'|trans }}</span>{% endif %}</span>
+<span>{{ 'execution.started_work'|trans }}</span><span>{% if execution.startedRef %}{{ hw.reference(execution.startedRef) }}{% else %}<span class="sy-mu">{{ 'execution.nothing_started'|trans }}</span>{% endif %}</span>
 {% if execution.missedCount > 1 %}<span>{{ 'execution.missed'|trans }}</span><span>{{ 'outcome.missed_group'|trans({'%count%': execution.missedCount, '%until%': execution.missedUntil|date('H:i')}) }}</span>{% endif %}
 {% if execution.overran %}<span>{{ 'job.max_duration'|trans }}</span><span>{{ 'execution.overran'|trans }}</span>{% endif %}
 </div>

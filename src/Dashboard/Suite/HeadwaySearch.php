@@ -55,7 +55,7 @@ final readonly class HeadwaySearch implements SearchProviderInterface
             $words = ScheduleWords::of($job->trigger);
 
             yield new SearchResult(
-                $this->translator->trans('search.job', [], 'headway'),
+                $this->translator->trans('search.jobs', [], 'headway'),
                 $job->label,
                 $this->urls->generate('headway_job', ['id' => $job->id]),
                 $this->translator->trans($words['key'], $words['params'], 'headway'),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Headway\Dashboard\Suite;
 
 use Headway\Dashboard\Board;
+use Headway\Job\JobSource;
 use Switchyard\Kit\Navigation\Tone;
 use Switchyard\Kit\Summary\ProductSummary;
 use Switchyard\Kit\Summary\ProductSummaryProviderInterface;
@@ -40,7 +41,7 @@ final readonly class HeadwaySummary implements ProductSummaryProviderInterface
 
         $next = [];
         foreach ($this->board->jobs() as $row) {
-            if (null !== $row['next'] && !$row['paused']) {
+            if (null !== $row['next'] && !$row['paused'] && JobSource::Product !== $row['job']->source) {
                 $next[] = $row;
             }
         }
@@ -57,9 +58,9 @@ final readonly class HeadwaySummary implements ProductSummaryProviderInterface
         }
 
         return new ProductSummary([
-            new SummaryFigure($this->translator->trans('jobs.figures.runs', [], 'headway'), (string) $figures['runs'], null, $executions),
-            new SummaryFigure($this->translator->trans('jobs.figures.failed', [], 'headway'), (string) $figures['failed'], $figures['failed'] > 0 ? Tone::Bad : Tone::Ok, $this->urls->generate('headway_executions', ['status' => 'failed'])),
-            new SummaryFigure($this->translator->trans('jobs.figures.missed', [], 'headway'), (string) $figures['missed'], $figures['missed'] > 0 ? Tone::Warning : Tone::Ok, $this->urls->generate('headway_executions', ['status' => 'missed'])),
+            new SummaryFigure($this->translator->trans('summary.runs', [], 'headway'), (string) $figures['runs'], null, $executions),
+            new SummaryFigure($this->translator->trans('summary.failed', [], 'headway'), (string) $figures['failed'], $figures['failed'] > 0 ? Tone::Bad : Tone::Ok, $this->urls->generate('headway_executions', ['status' => 'failed'])),
+            new SummaryFigure($this->translator->trans('summary.missed', [], 'headway'), (string) $figures['missed'], $figures['missed'] > 0 ? Tone::Warning : Tone::Ok, $this->urls->generate('headway_executions', ['status' => 'missed'])),
         ], $lines);
     }
 }

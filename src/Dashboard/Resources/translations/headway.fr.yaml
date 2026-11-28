@@ -4,6 +4,9 @@ nav:
     executions: Exécutions
     health: Santé
 summary:
+    runs: 'Runs 24 h'
+    failed: 'Échecs 24 h'
+    missed: 'Manqués 24 h'
     next: 'prochain : %job%'
 activity:
     failed: '%job% a échoué'
@@ -11,9 +14,10 @@ activity:
     too_long: '%job% a dépassé sa durée max'
     manual: '%job% a été lancé à la main'
 search:
-    job: job
+    jobs: Jobs
     placeholder: Filtrer par nom, commande ou cible
 source:
+    from_product: 'de %product%'
     code: code
     product: produit
     screens: écrans
@@ -121,6 +125,7 @@ job:
     definition: Définition
     read_only: 'lecture seule : se change dans le code'
     schedule: Planning
+    product: Application
     target: Cible
     parameters: Paramètres
     runs: Lance

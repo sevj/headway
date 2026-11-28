@@ -99,6 +99,24 @@ final class DashboardTest extends WebTestCase
         self::assertNull($resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('fluxx', 'run', $id)));
     }
 
+    public function testAJobOfAnotherProductShowsThatProductWithItsMark(): void
+    {
+        $this->storage->saveTargetJob(new TargetJob('sync_2min', 'fake.workflow.sync', '2 minutes'));
+        $run = $this->storage->enqueue('screen:sync_2min', 'headway', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $this->storage->start($run, 'web-1:1');
+        $this->storage->attachStarted($run, 'fake:run:run-1');
+
+        $jobs = $this->page('/switchyard/headway/jobs');
+        self::assertMatchesRegularExpression('/hw-job"><span class="hw-mark-icon" aria-hidden="true"><svg class="fake-mark".*?Prune/s', $jobs, 'the product task carries the product mark');
+        self::assertMatchesRegularExpression('/sy-chip hw-product".*?fake-mark.*?Fake/s', $jobs, 'and the product chip in the source column');
+        self::assertDoesNotMatchRegularExpression('/fake-mark[^\n]*app:import/', $jobs, 'a job of the application has no product mark');
+
+        foreach (['/switchyard/headway/jobs/screen:sync_2min', '/switchyard/headway/executions', '/switchyard/headway/executions/'.$run, '/switchyard/headway/today'] as $url) {
+            self::assertStringContainsString('fake-mark', $this->page($url), $url);
+        }
+        self::assertStringContainsString('fake:run:run-1', $this->page('/switchyard/headway/executions/'.$run), 'what it started, with the product mark');
+    }
+
     public function testTheSuiteHomeShowsHeadwaysCardHealthAndActivity(): void
     {
         if (!interface_exists(\Switchyard\Kit\Health\HealthCheckProviderInterface::class)) {
@@ -108,7 +126,7 @@ final class DashboardTest extends WebTestCase
         $this->storage->finish($failed, Outcome::failure(new \RuntimeException('boom')));
 
         $home = $this->page('/switchyard');
-        self::assertStringContainsString('Failed · 24h', $home);
+        self::assertStringContainsString("Failed 24\u{a0}h", $home);
         self::assertStringContainsString('app:import --source=erp failed', $home);
         self::assertStringContainsString('scheduler worker', $home, 'the critical check needs attention');
 

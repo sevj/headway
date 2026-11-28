@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Headway\Dashboard;
+
+use Headway\Execution\TargetJob;
+use Headway\Execution\TargetJobStoreInterface;
+use Headway\Job\Job;
+use Switchyard\Contracts\Reference\ObjectReference;
+use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
+use Switchyard\Kit\Product\ProductInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+/**
+ * Which other product of the suite a job belongs to, with its name and mark, and links to what a run
+ * started there.
+ *
+ * @internal
+ *
+ * @phpstan-type Product array{id: string, name: string, mark: ?string, markup: bool, url: ?string}
+ */
+final class SuiteLinks
+{
+    /**
+     * @var array<string, Product|null>
+     */
+    private array $products = [];
+
+    /**
+     * @var array<string, string|null>
+     */
+    private array $targetProducts = [];
+
+    /**
+     * @param iterable<ProductInterface>                 $installed
+     * @param iterable<ObjectReferenceResolverInterface> $resolvers
+     */
+    public function __construct(
+        private readonly iterable $installed,
+        private readonly iterable $resolvers,
+        private readonly TargetJobStoreInterface $targetJobs,
+        private readonly UrlGeneratorInterface $urls,
+    ) {
+    }
+
+    /**
+     * @return Product|null
+     */
+    public function productOf(Job $job): ?array
+    {
+        return $this->productOfJobId($job->id);
+    }
+
+    /**
+     * @return Product|null
+     */
+    public function productOfJobId(string $jobId): ?array
+    {
+        $id = match (true) {
+            str_starts_with($jobId, 'task:') => strstr(substr($jobId, 5), '.', true) ?: null,
+            str_starts_with($jobId, TargetJob::ID_PREFIX) => $this->targetProduct(substr($jobId, \strlen(TargetJob::ID_PREFIX))),
+            default => null,
+        };
+
+        return null === $id || 'headway' === $id ? null : $this->product($id);
+    }
+
+    /**
+     * @return array{label: string, url: ?string, product: Product|null}|null
+     */
+    public function resolve(?string $reference): ?array
+    {
+        if (null === $reference) {
+            return null;
+        }
+        try {
+            $parsed = ObjectReference::fromString($reference);
+        } catch (\InvalidArgumentException) {
+            return ['label' => $reference, 'url' => null, 'product' => null];
+        }
+
+        foreach ($this->resolvers as $resolver) {
+            if (null !== $resolved = $resolver->resolve($parsed)) {
+                return ['label' => $resolved->label, 'url' => $resolved->url, 'product' => $this->product($parsed->product)];
+            }
+        }
+
+        return ['label' => $reference, 'url' => null, 'product' => $this->product($parsed->product)];
+    }
+
+    /**
+     * @return Product|null
+     */
+    public function product(string $id): ?array
+    {
+        if (\array_key_exists($id, $this->products)) {
+            return $this->products[$id];
+        }
+
+        foreach ($this->installed as $product) {
+            if ($product->id() === $id) {
+                $mark = $product->mark();
+
+                return $this->products[$id] = ['id' => $id, 'name' => $product->name(), 'mark' => $mark, 'markup' => str_starts_with($mark, '<'), 'url' => $this->urls->generate($product->homeRoute())];
+            }
+        }
+
+        return $this->products[$id] = ['id' => $id, 'name' => $id, 'mark' => null, 'markup' => false, 'url' => null];
+    }
+
+    private function targetProduct(string $name): ?string
+    {
+        if (!\array_key_exists($name, $this->targetProducts)) {
+            $target = $this->targetJobs->targetJob($name)?->targetId;
+            $this->targetProducts[$name] = null === $target ? null : (strstr($target, '.', true) ?: null);
+        }
+
+        return $this->targetProducts[$name];
+    }
+}
