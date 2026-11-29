@@ -182,8 +182,12 @@ final readonly class DashboardController
         $all = $request->query->getBoolean('all');
         $days = max(1, min(30, $request->query->getInt('days', 1)));
 
+        $page = $this->board->executionPage($status, $job, !$all, $days, $request->query->getInt('page', 1));
+
         return $this->render('executions.html.twig', [
-            'executions' => $this->board->executions($status, $job, !$all, $days),
+            'executions' => $page['items'],
+            'page' => $page,
+            'query' => array_filter(['days' => $days > 1 ? $days : null, 'status' => $status?->value, 'job' => $job, 'all' => $all ? 1 : null], static fn ($value): bool => null !== $value),
             'status' => $status,
             'job' => $job,
             'all' => $all,

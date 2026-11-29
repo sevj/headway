@@ -1,3 +1,9 @@
+until:
+    due: maintenant
+    seconds: 'dans %count% s'
+    minutes: 'dans %count% min'
+    hours: 'dans %hours% h %minutes%'
+    days: 'dans %count% jours'
 nav:
     jobs: Jobs
     today: Aujourd'hui
@@ -154,7 +160,7 @@ job:
 executions:
     title: Exécutions
     crumb: exécutions
-    sub: '%count% affichées · %days% dernier(s) jour(s)'
+    sub: '%count% exécutions · %days% dernier(s) jour(s)'
     filter:
         period: période
         status: statut
@@ -169,7 +175,10 @@ executions:
     empty: Aucune exécution ne correspond.
     foot_quiet: 'les succès des jobs fréquents sont masqués'
     foot_all: toutes les exécutions
-    limit: 200 au plus, les plus récentes d'abord
+    range: '%from%–%to% sur %total%, les plus récentes d''abord'
+    pages: Pages
+    previous: Page précédente
+    next_page: Page suivante
 execution:
     cancel: Annuler
     cancel_queued_confirm: 'Annuler ce run ? Il attend dans la file et ne tournera pas.'

@@ -6,6 +6,7 @@ namespace Headway\Execution\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Types\Types;
 use Headway\Execution\Execution;
@@ -264,16 +265,34 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         ));
     }
 
-    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50): array
+    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50, int $offset = 0): array
     {
-        $query = $this->connection->createQueryBuilder()
+        $query = $this->searchQuery($since, $status, $jobId, $quietJobs)
             ->select('*')
-            ->from($this->executions)
-            ->where('scheduled_at >= :since')
-            ->setParameter('since', $this->time($since))
             ->orderBy('scheduled_at', 'DESC')
             ->addOrderBy('id', 'DESC')
-            ->setMaxResults($limit);
+            ->setMaxResults($limit)
+            ->setFirstResult(max(0, $offset));
+
+        return array_values(array_map($this->hydrate(...), $query->fetchAllAssociative()));
+    }
+
+    public function count(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = []): int
+    {
+        $count = $this->searchQuery($since, $status, $jobId, $quietJobs)->select('COUNT(*)')->fetchOne();
+
+        return is_numeric($count) ? (int) $count : 0;
+    }
+
+    /**
+     * @param list<string> $quietJobs
+     */
+    private function searchQuery(\DateTimeImmutable $since, ?ExecutionStatus $status, ?string $jobId, array $quietJobs): QueryBuilder
+    {
+        $query = $this->connection->createQueryBuilder()
+            ->from($this->executions)
+            ->where('scheduled_at >= :since')
+            ->setParameter('since', $this->time($since));
         if (null !== $status) {
             $query->andWhere('status = :status')->setParameter('status', $status->value);
         }
@@ -286,7 +305,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
                 ->setParameter('quiet', $quietJobs, ArrayParameterType::STRING);
         }
 
-        return array_values(array_map($this->hydrate(...), $query->fetchAllAssociative()));
+        return $query;
     }
 
     public function queuedBefore(\DateTimeImmutable $before): array

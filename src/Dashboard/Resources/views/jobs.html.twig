@@ -24,7 +24,7 @@
 
 <section class="sy-panel" data-refresh-region="rows">
 <div class="sy-table-wrap">
-<div class="sy-table" role="table" style="--cols: minmax(230px, 1.6fr) 140px minmax(190px, 1.2fr) 150px 150px 170px; --min: 1040px">
+<div class="sy-table" role="table" style="--cols: minmax(230px, 1.6fr) 210px minmax(170px, 1fr) 160px 140px 170px; --min: 1100px">
 <div class="sy-tr head" role="row"><span role="columnheader">{{ 'jobs.col.job'|trans }}</span><span role="columnheader">{{ 'jobs.col.source'|trans }}</span><span role="columnheader">{{ 'jobs.col.schedule'|trans }}</span><span role="columnheader">{{ 'jobs.col.next'|trans }}</span><span role="columnheader">{{ 'jobs.col.last'|trans }}</span><span role="columnheader">{{ 'jobs.col.strip'|trans({'%count%': constant('Headway\\Dashboard\\Board::STRIP')}) }}</span></div>
 {% for row in rows %}
 {% set last = row.last %}
@@ -32,7 +32,7 @@
 <span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.job'|trans }}</span><span class="strong hw-job{{ row.paused ? ' sy-mu' : '' }}">{% set product = headway_product_of(row.job.id) %}{% if product %}{{ hw.mark(product) }}{% endif %}{{ row.job.label }}</span><small>{{ row.job.id }}</small></span>
 <span role="cell"><span class="sy-cell-label">{{ 'jobs.col.source'|trans }}</span>{{ hw.source(row.job) }}</span>
 <span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.schedule'|trans }}</span><span>{{ hw.words(row.words) }}</span>{% if row.words.expression %}<small>{{ row.words.expression }}</small>{% endif %}</span>
-<span role="cell"><span class="sy-cell-label">{{ 'jobs.col.next'|trans }}</span>{% if row.paused %}<span class="sy-badge off">{{ 'status.paused'|trans|upper }}</span>{% elseif row.next %}{{ row.next|date(row.next|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}{% else %}—{% endif %}</span>
+<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.next'|trans }}</span>{% if row.paused %}<span class="sy-badge off">{{ 'status.paused'|trans|upper }}</span>{% elseif row.next %}<span>{{ row.next|date(row.next|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}</span><small>{{ hw.until(row.left) }}</small>{% else %}—{% endif %}</span>
 <span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.last'|trans }}</span>{% if last %}{{ hw.badge(last.status) }}<small>{{ hw.duration(last.durationMs) }}</small>{% else %}<span class="sy-mu">{{ 'jobs.never'|trans }}</span>{% endif %}</span>
 <span role="cell"><span class="sy-cell-label">{{ 'jobs.col.strip'|trans({'%count%': constant('Headway\\Dashboard\\Board::STRIP')}) }}</span>{{ hw.strip(row.strip) }}</span>
 </a>

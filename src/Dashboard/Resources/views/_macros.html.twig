@@ -32,6 +32,15 @@
 {% if ms is null %}—{% elseif ms < 1000 %}{{ ms }} ms{% elseif ms < 60000 %}{{ (ms / 1000)|round(1) }} s{% else %}{{ (ms // 60000) }} min {{ '%02d'|format((ms % 60000) // 1000) }}{% endif %}
 {% endapply %}{% endmacro %}
 
+{# How long until a run, from the seconds left, in the page's words: "in 45 s", "in 12 min", "in 3 h 05", "in 2 days". #}
+{% macro until(left) %}{% apply spaceless %}
+{% if left <= 0 %}{{ 'until.due'|trans({}, 'headway') }}
+{% elseif left < 60 %}{{ 'until.seconds'|trans({'%count%': left}, 'headway') }}
+{% elseif left < 3600 %}{{ 'until.minutes'|trans({'%count%': (left / 60)|round(0, 'ceil')}, 'headway') }}
+{% elseif left < 172800 %}{{ 'until.hours'|trans({'%hours%': left // 3600, '%minutes%': '%02d'|format((left % 3600) // 60)}, 'headway') }}
+{% else %}{{ 'until.days'|trans({'%count%': left // 86400}, 'headway') }}{% endif %}
+{% endapply %}{% endmacro %}
+
 {% macro trigger(execution) %}{{ ('trigger.' ~ execution.trigger.value)|trans({}, 'headway') }}{% if execution.operator %} · {{ execution.operator }}{% endif %}{% endmacro %}
 
 {% macro post(route, id, label, icon, class = 'sy-btn') %}

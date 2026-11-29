@@ -1,3 +1,9 @@
+until:
+    due: due now
+    seconds: 'in %count% s'
+    minutes: 'in %count% min'
+    hours: 'in %hours% h %minutes%'
+    days: 'in %count% days'
 nav:
     jobs: Jobs
     today: Today
@@ -154,7 +160,7 @@ job:
 executions:
     title: Executions
     crumb: executions
-    sub: '%count% shown · last %days% day(s)'
+    sub: '%count% executions · last %days% day(s)'
     filter:
         period: period
         status: status
@@ -169,7 +175,10 @@ executions:
     empty: No execution matches.
     foot_quiet: 'the successful runs of frequent jobs are hidden'
     foot_all: every execution
-    limit: 200 at most, newest first
+    range: '%from%–%to% of %total%, newest first'
+    pages: Pages
+    previous: Previous page
+    next_page: Next page
 execution:
     cancel: Cancel
     cancel_queued_confirm: 'Cancel this run? It waits in the queue and will not run.'

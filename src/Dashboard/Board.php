@@ -21,7 +21,7 @@ use Psr\Clock\ClockInterface;
  *
  * @internal
  *
- * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, last: ?Execution, strip: list<string>, paused: bool, attention: int}
+ * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, left: ?int, last: ?Execution, strip: list<string>, paused: bool, attention: int}
  * @phpstan-type Lane array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, frequent: bool, runs: list<array{at: float, width: float, tone: string, title: string}>, marks: list<float>, band: ?array{from: float, width: float, tone: string}, future: ?array{from: float, width: float}, paused: bool, attention: bool}
  */
 final readonly class Board
@@ -29,6 +29,8 @@ final readonly class Board
     public const int STRIP = 20;
     public const int FREQUENT = 300;
     public const int DENSE = 900;
+    /** Executions on a page of the executions screen. */
+    public const int PAGE = 50;
 
     public function __construct(
         private JobCatalog $catalog,
@@ -72,7 +74,8 @@ final readonly class Board
             $rows[] = [
                 'job' => $job,
                 'words' => ScheduleWords::of($job->trigger),
-                'next' => $job->nextRuns($now, 1)[0] ?? null,
+                'next' => $next = $job->nextRuns($now, 1)[0] ?? null,
+                'left' => null === $next ? null : $next->getTimestamp() - $now->getTimestamp(),
                 'last' => $last,
                 'strip' => array_reverse(array_map(static fn (Execution $execution): string => $execution->status->tone(), $history)),
                 'paused' => isset($paused[$job->id]),
@@ -155,6 +158,27 @@ final readonly class Board
     public function executions(?ExecutionStatus $status, ?string $jobId, bool $hideFrequent, int $days = 1): array
     {
         return $this->executions->search($this->now()->modify(\sprintf('-%d days', $days)), $status, $jobId, $hideFrequent ? $this->frequentJobs() : [], 200);
+    }
+
+    /**
+     * One page of the executions screen, newest first, with how many executions match.
+     *
+     * @return array{items: list<Execution>, total: int, page: int, pages: int}
+     */
+    public function executionPage(?ExecutionStatus $status, ?string $jobId, bool $hideFrequent, int $days, int $page): array
+    {
+        $since = $this->now()->modify(\sprintf('-%d days', $days));
+        $quiet = $hideFrequent ? $this->frequentJobs() : [];
+        $total = $this->executions->count($since, $status, $jobId, $quiet);
+        $pages = max(1, (int) ceil($total / self::PAGE));
+        $page = max(1, min($pages, $page));
+
+        return [
+            'items' => $this->executions->search($since, $status, $jobId, $quiet, self::PAGE, ($page - 1) * self::PAGE),
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+        ];
     }
 
     /**

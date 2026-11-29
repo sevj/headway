@@ -167,6 +167,32 @@ final class DashboardTest extends WebTestCase
         self::assertFalse($this->storage->isPaused('command:app:import --source=erp'));
     }
 
+    public function testTheExecutionsComeFiftyAPage(): void
+    {
+        for ($i = 0; $i < 60; ++$i) {
+            $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable(\sprintf('2026-11-28 13:%02d', $i), new \DateTimeZone('UTC')));
+        }
+
+        $first = $this->page('/switchyard/headway/executions?all=1');
+        self::assertStringContainsString('60 executions', $first);
+        self::assertStringContainsString('1–50 of 60, newest first', $first);
+        self::assertStringContainsString('aria-current="page">1</a>', $first);
+        self::assertStringContainsString('href="/switchyard/headway/executions?all=1&amp;page=2"', $first, 'the next page keeps the filters');
+        self::assertSame(50, substr_count($first, 'href="/switchyard/headway/executions/'));
+
+        $second = $this->page('/switchyard/headway/executions?all=1&page=2');
+        self::assertStringContainsString('51–60 of 60, newest first', $second);
+        self::assertSame(10, substr_count($second, 'href="/switchyard/headway/executions/'));
+        self::assertStringContainsString('13:00', $second, 'the oldest come last');
+
+        self::assertStringContainsString('51–60 of 60', $this->page('/switchyard/headway/executions?all=1&page=9'), 'a page past the end shows the last one');
+    }
+
+    public function testTheJobsSayHowLongUntilTheirNextRun(): void
+    {
+        self::assertMatchesRegularExpression('/<small>in \d+ (s|min)<\/small>|<small>in \d+ h \d{2}<\/small>/', $this->page('/switchyard/headway/jobs'));
+    }
+
     public function testAnOperatorCancelsAQueuedRunAndStopsFollowingAStartedOne(): void
     {
         $queued = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:06', new \DateTimeZone('UTC')));

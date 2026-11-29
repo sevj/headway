@@ -11,6 +11,12 @@ of `README.md` for the definition of the public API.
 ### Changed
 
 - The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.
+- Jobs: the source column is wide enough for a product's name, and the next run says how long is left ("in 4 min").
+- Executions: 50 a page with page links that keep the filters, the count of every matching execution in the subtitle and "1–50 of 640" in the footer, instead of the newest 200 only.
+
+### Upgrade notes
+
+- `ExecutionStoreInterface::search()` takes an `$offset` after `$limit`, and the interface gains `count()` (same criteria, no limit). An application with its own execution store adds both.
 
 ## [0.6.1] - 2026-11-29
 

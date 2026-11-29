@@ -7,7 +7,7 @@
 
 {% block body %}
 <div class="sy-head">
-<div><h1>{{ 'executions.title'|trans }}</h1><div class="sub">{{ 'executions.sub'|trans({'%count%': executions|length, '%days%': days}) }}</div></div>
+<div><h1>{{ 'executions.title'|trans }}</h1><div class="sub">{{ 'executions.sub'|trans({'%count%': page.total, '%days%': days}) }}</div></div>
 <div class="sy-actions">{{ sy_live() }}</div>
 </div>
 
@@ -38,6 +38,17 @@
 {% endfor %}
 </div>
 </div>
-<div class="sy-foot"><span>{{ all ? 'executions.foot_all'|trans : 'executions.foot_quiet'|trans }}</span><span>{{ 'executions.limit'|trans }}</span></div>
+{% set first = (page.page - 1) * constant('Headway\\Dashboard\\Board::PAGE') %}
+<div class="sy-foot"><span>{{ all ? 'executions.foot_all'|trans : 'executions.foot_quiet'|trans }}</span>{% if page.total > 0 %}<span>{{ 'executions.range'|trans({'%from%': first + 1, '%to%': first + executions|length, '%total%': page.total}) }}</span>{% endif %}
+{% if page.pages > 1 %}{% set window = range(max(1, page.page - 2), min(page.pages, page.page + 2)) %}
+<nav class="sy-pages" aria-label="{{ 'executions.pages'|trans }}">
+{% if page.page > 1 %}<a href="{{ path('headway_executions', query|merge({page: page.page - 1})) }}" aria-label="{{ 'executions.previous'|trans }}">‹</a>{% else %}<span aria-disabled="true">‹</span>{% endif %}
+{% if window|first > 1 %}<a href="{{ path('headway_executions', query) }}">1</a>{% if window|first > 2 %}<span>…</span>{% endif %}{% endif %}
+{% for number in window %}<a href="{{ path('headway_executions', query|merge({page: number})) }}"{% if number == page.page %} aria-current="page"{% endif %}>{{ number }}</a>{% endfor %}
+{% if window|last < page.pages %}{% if window|last < page.pages - 1 %}<span>…</span>{% endif %}<a href="{{ path('headway_executions', query|merge({page: page.pages})) }}">{{ page.pages }}</a>{% endif %}
+{% if page.page < page.pages %}<a href="{{ path('headway_executions', query|merge({page: page.page + 1})) }}" aria-label="{{ 'executions.next_page'|trans }}">›</a>{% else %}<span aria-disabled="true">›</span>{% endif %}
+</nav>
+{% endif %}
+</div>
 </section>
 {% endblock %}
