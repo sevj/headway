@@ -56,7 +56,7 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('every minute', $jobs, 'an interval in words');
         self::assertStringNotContainsString('every 60 seconds', $jobs, 'the words say it all');
         self::assertStringContainsString('every day at 03:00', $jobs, 'a product task\'s cron in words');
-        self::assertStringContainsString('class="hw-strip"', $jobs);
+        self::assertStringContainsString('class="sy-strip"', $jobs);
         self::assertMatchesRegularExpression('/sy-tr bad.*app:import --source=erp/s', $jobs, 'a failing job comes first, tinted');
 
         $job = $this->page('/switchyard/headway/jobs/command:app:import --source=erp');

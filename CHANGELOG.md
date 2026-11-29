@@ -22,6 +22,9 @@ of `README.md` for the definition of the public API.
 
 ### Changed
 
+- The screens use switchyard-ui's building blocks instead of their own: `.sy-split`, `.sy-pad`, `.sy-ph .more`, `.sy-strip`, `.sy-bars` (durations), `.sy-inline-form`, `.sy-text-bad`, `.sy-tr .clamp` (an outcome keeps 2 lines in the lists), `.wrap` (a long job id no longer runs under the source chip). Needs switchyard-ui 1.4.
+- Schedule a target shows the parameters of the chosen target only (switchyard-ui `data-show-for`).
+- The timeline's legend names all its marks (frequent jobs' band and next runs, next runs, missed or too long, paused), and its lane names get more room, the whole name in a tooltip; on a phone the name column narrows.
 - The Today page leaves the menu: the home page shows today. It is now **Days** (yesterday, today, tomorrow), reached from the home page's timeline ("yesterday, tomorrow →"); its URL stays `/today`.
 
 - The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.

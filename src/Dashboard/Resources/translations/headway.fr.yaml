@@ -219,6 +219,9 @@ today:
     timeline_sub: les runs passés en barres, les prochains en traits
     legend:
         warning: manqué · trop long
+        band: 'jobs fréquents : lancements réussis'
+        next: prochains lancements
+        future: 'jobs fréquents : prochains lancements'
     empty: Rien n'a tourné ni ne tourne ce jour-là.
     foot: 'jobs toutes les 15 min ou plus souvent : leurs prochains runs en pointillé ; toutes les 5 min ou plus souvent : leurs succès en bande, leurs échecs restent des barres'
 health:

@@ -4,7 +4,7 @@
 {% endapply %}{% endmacro %}
 
 {% macro strip(tones) %}{% apply spaceless %}
-<span class="hw-strip" role="img" aria-label="{{ 'jobs.strip_label'|trans({'%count%': tones|length}, 'headway') }}">{% for tone in tones %}<i class="{{ tone }}"></i>{% endfor %}</span>
+<span class="sy-strip" role="img" aria-label="{{ 'jobs.strip_label'|trans({'%count%': tones|length}, 'headway') }}">{% for tone in tones %}<i class="{{ tone }}"></i>{% endfor %}</span>
 {% endapply %}{% endmacro %}
 
 {% macro source(job) %}{% import _self as hwm %}{% apply spaceless %}
@@ -44,7 +44,7 @@
 {% macro trigger(execution) %}{{ ('trigger.' ~ execution.trigger.value)|trans({}, 'headway') }}{% if execution.operator %} · {{ execution.operator }}{% endif %}{% endmacro %}
 
 {% macro post(route, id, label, icon, class = 'sy-btn') %}
-<form method="post" action="{{ path(route, {id: id}) }}" style="display: inline">
+<form class="sy-inline-form" method="post" action="{{ path(route, {id: id}) }}">
 <input type="hidden" name="_token" value="{{ sy_token(route, id) }}">
 <button class="{{ class }}" type="submit">{% if icon %}{{ sy_icon(icon, 14) }}{% endif %}{{ label }}</button>
 </form>

@@ -31,7 +31,7 @@
 <span role="cell"><span class="sy-cell-label">{{ 'col.started'|trans }}</span>{{ execution.startedAt ? execution.startedAt|date('H:i:s') : '—' }}</span>
 <span role="cell" class="r"><span class="sy-cell-label">{{ 'col.duration'|trans }}</span>{{ hw.duration(execution.durationMs) }}</span>
 <span role="cell"><span class="sy-cell-label">{{ 'col.trigger'|trans }}</span>{{ hw.trigger(execution) }}</span>
-<span role="cell"><span class="sy-cell-label">{{ 'col.outcome'|trans }}</span><span style="white-space: normal">{% include '@Headway/_outcome.html.twig' %}</span></span>
+<span role="cell"><span class="sy-cell-label">{{ 'col.outcome'|trans }}</span><span class="clamp">{% include '@Headway/_outcome.html.twig' %}</span></span>
 </a>
 {% else %}
 <div class="sy-empty">{{ 'executions.empty'|trans }}</div>

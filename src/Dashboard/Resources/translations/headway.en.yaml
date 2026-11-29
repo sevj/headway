@@ -219,6 +219,9 @@ today:
     timeline_sub: past runs as bars, next runs as marks
     legend:
         warning: missed · too long
+        band: 'frequent jobs: successful runs'
+        next: next runs
+        future: 'frequent jobs: next runs'
     empty: Nothing ran or runs this day.
     foot: 'jobs every 15 min or more often: their next runs as a dotted line; every 5 min or more often: their successful runs as a band, their failures still as bars'
 health:
