@@ -37,9 +37,8 @@ final readonly class HeadwayNavigation implements NavigationProviderInterface
 
         return [
             new NavSection([
-                new NavItem('nav.home', 'headway_home', icon: 'grid', domain: 'headway'),
+                new NavItem('nav.home', 'headway_home', icon: 'grid', domain: 'headway', active: static fn (string $route): bool => \in_array($route, ['headway_home', 'headway_today'], true)),
                 new NavItem('nav.jobs', 'headway_jobs', icon: 'clock', domain: 'headway', active: static fn (string $route): bool => str_starts_with($route, 'headway_job')),
-                new NavItem('nav.today', 'headway_today', icon: 'chart', domain: 'headway'),
                 new NavItem('nav.executions', 'headway_executions', icon: 'list', domain: 'headway', active: static fn (string $route): bool => str_starts_with($route, 'headway_execution'), counter: $problems > 0 ? $problems : null, counterTone: Tone::Bad),
             ]),
             new NavSection([

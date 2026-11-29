@@ -7,7 +7,6 @@ until:
 nav:
     home: Home
     jobs: Jobs
-    today: Today
     executions: Executions
     health: Health
 summary:
@@ -204,8 +203,8 @@ execution:
     copied: Copied
     no_output: No output was recorded.
 today:
-    title: Today
-    crumb: today
+    title: Days
+    crumb: days
     day:
         '-1': Yesterday
         '0': Today
@@ -308,8 +307,7 @@ home:
         missed: Missed · 24 h
         next: Next launch
     today: Today
-    upcoming_mark: upcoming
-    whole_day: the whole day
+    other_days: yesterday, tomorrow
     upcoming: Upcoming
     all_jobs: all jobs
     nothing_planned: No launch planned.

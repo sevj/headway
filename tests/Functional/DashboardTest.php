@@ -83,6 +83,9 @@ final class DashboardTest extends WebTestCase
         self::assertMatchesRegularExpression('#class="hw-handle bad" href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"#', $home, 'a failing job links to its failed execution');
         self::assertStringContainsString('class="hw-timeline"', $home, 'today, as on the Today page');
         self::assertStringContainsString('Upcoming', $home);
+        self::assertStringContainsString('href="/switchyard/headway/today?day=-1"', $home, 'the other days, from the home page only');
+        self::assertStringNotContainsString('href="/switchyard/headway/today"', $home, 'no Today item in the menu');
+        self::assertStringContainsString('href="/switchyard/headway/jobs"', $home, 'the menu writes its links so');
         self::assertStringContainsString('data-refresh-region="handle"', $home, 'the home page is live');
         self::assertStringNotContainsString('/run"', $home, 'no action from the home page');
         self::assertStringNotContainsString('/jobs/new', $home);

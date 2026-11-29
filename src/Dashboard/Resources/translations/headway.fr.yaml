@@ -7,7 +7,6 @@ until:
 nav:
     home: Accueil
     jobs: Jobs
-    today: Aujourd'hui
     executions: Exécutions
     health: Santé
 summary:
@@ -204,8 +203,8 @@ execution:
     copied: Copié
     no_output: Aucune sortie enregistrée.
 today:
-    title: Aujourd'hui
-    crumb: aujourd'hui
+    title: Journées
+    crumb: journées
     day:
         '-1': Hier
         '0': Aujourd'hui
@@ -308,8 +307,7 @@ home:
         missed: Manqués · 24 h
         next: Prochain lancement
     today: Aujourd'hui
-    upcoming_mark: à venir
-    whole_day: toute la journée
+    other_days: hier, demain
     upcoming: À venir
     all_jobs: tous les jobs
     nothing_planned: Aucun lancement prévu.

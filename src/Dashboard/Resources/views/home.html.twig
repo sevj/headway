@@ -39,7 +39,7 @@
 </div>
 
 <section class="sy-panel" data-refresh-region="today">
-<div class="sy-ph"><h2>{{ 'home.today'|trans }}</h2><div class="sy-legend"><span><i class="ok"></i>{{ 'status.succeeded'|trans }}</span><span><i class="bad"></i>{{ 'status.failed'|trans }}</span><span><i class="off"></i>{{ 'home.upcoming_mark'|trans }}</span><a href="{{ path('headway_today') }}">{{ 'home.whole_day'|trans }} →</a></div></div>
+<div class="sy-ph"><h2>{{ 'home.today'|trans }}</h2><div class="sy-legend"><span><i class="ok"></i>{{ 'status.succeeded'|trans }}</span><span><i class="bad"></i>{{ 'status.failed'|trans }}</span><span><i class="warning"></i>{{ 'today.legend.warning'|trans }}</span><span><i class="info"></i>{{ 'status.skipped_overlap'|trans }}</span><span><i class="off"></i>{{ 'status.paused'|trans }}</span><a href="{{ path('headway_today', {day: -1}) }}">{{ 'home.other_days'|trans }} →</a></div></div>
 {% if today.lanes %}
 {{ include('@Headway/_timeline.html.twig', {lanes: today.lanes, now: today.now}) }}
 {% else %}

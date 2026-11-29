@@ -20,6 +20,8 @@ of `README.md` for the definition of the public API.
 
 ### Changed
 
+- The Today page leaves the menu: the home page shows today. It is now **Days** (yesterday, today, tomorrow), reached from the home page's timeline ("yesterday, tomorrow →"); its URL stays `/today`.
+
 - The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.
 - Jobs: the source column is wide enough for a product's name, and the next run says how long is left ("in 4 min").
 - Executions: 50 a page with page links that keep the filters, the count of every matching execution in the subtitle and "1–50 of 640" in the footer, instead of the newest 200 only.
