@@ -51,7 +51,7 @@
 <div class="sy-ph"><h2>{{ 'home.upcoming'|trans }}</h2><a href="{{ path('headway_jobs') }}">{{ 'home.all_jobs'|trans }} →</a></div>
 <div class="sy-feed">
 {% for item in upcoming %}
-<a class="hw-next" href="{{ path('headway_job', {id: item.job.id}) }}"><time datetime="{{ item.at|date('c') }}">{{ item.at|date('H:i') }}</time><span><b>{{ item.job.label }}</b> <small>{{ hw.until(item.left) }}</small></span><span class="hw-next-what">{{ hw.source(item.job) }}{% if item.target %} <span class="sy-mu">{{ item.target }}</span>{% endif %}</span></a>
+<a class="hw-upcoming" href="{{ path('headway_job', {id: item.job.id}) }}"><time datetime="{{ item.at|date('c') }}">{{ item.at|date('H:i') }}</time><span><b>{{ item.job.label }}</b> <small>{{ hw.until(item.left) }}</small></span><span class="hw-upcoming-what">{{ hw.source(item.job) }}{% if item.target %} <span class="sy-mu">{{ item.target }}</span>{% endif %}</span></a>
 {% else %}
 <div class="sy-empty">{{ 'home.nothing_planned'|trans }}</div>
 {% endfor %}
