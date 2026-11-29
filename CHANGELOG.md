@@ -8,6 +8,10 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Changed
+
+- The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.
+
 ## [0.6.1] - 2026-11-29
 
 ### Fixed

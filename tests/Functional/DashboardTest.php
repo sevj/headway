@@ -195,10 +195,12 @@ final class DashboardTest extends WebTestCase
     public function testTheListsRefreshThemselves(): void
     {
         $jobs = $this->page('/switchyard/headway/jobs');
-        self::assertStringContainsString('data-live="10"', $jobs);
-        self::assertStringContainsString('data-live-region', $jobs);
-        self::assertStringContainsString('headway.js', $jobs);
-        self::assertStringContainsString('data-live-region', $this->page('/switchyard/headway/executions'));
+        self::assertStringContainsString('data-refresh="standard"', $jobs);
+        self::assertStringContainsString('data-refresh-region="stats"', $jobs);
+        self::assertStringContainsString('data-refresh-region="rows"', $jobs);
+        $executions = $this->page('/switchyard/headway/executions');
+        self::assertStringContainsString('data-refresh="standard"', $executions);
+        self::assertStringContainsString('data-refresh-region="rows"', $executions);
     }
 
     public function testAFormWithoutItsTokenIsRefused(): void

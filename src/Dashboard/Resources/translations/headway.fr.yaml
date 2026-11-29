@@ -1,8 +1,3 @@
-live:
-    label: En direct
-    ago: 'il y a %seconds% s'
-    pause: Pause
-    resume: Reprendre
 nav:
     jobs: Jobs
     today: Aujourd'hui

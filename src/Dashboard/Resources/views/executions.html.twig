@@ -6,10 +6,9 @@
 {% block crumbs %}<a href="{{ path('headway_jobs') }}">headway</a> <span class="slash">/</span> <span class="here">{{ 'executions.crumb'|trans }}</span>{% endblock %}
 
 {% block body %}
-<div data-live="10">
 <div class="sy-head">
 <div><h1>{{ 'executions.title'|trans }}</h1><div class="sub">{{ 'executions.sub'|trans({'%count%': executions|length, '%days%': days}) }}</div></div>
-<div class="sy-actions"><span class="sy-live"><span class="sy-dot running pulse" data-live-dot></span><b>{{ 'live.label'|trans }}</b> · {{ 'live.ago'|trans({'%seconds%': '<span data-live-ago>0</span>'})|raw }}</span><button class="sy-btn sm" type="button" data-live-toggle data-pause="{{ 'live.pause'|trans }}" data-resume="{{ 'live.resume'|trans }}" aria-pressed="false">{{ 'live.pause'|trans }}</button></div>
+<div class="sy-actions">{{ sy_live() }}</div>
 </div>
 
 <form class="sy-filters" method="get" action="{{ path('headway_executions') }}">
@@ -20,7 +19,7 @@
 <noscript><button class="sy-btn sm" type="submit">{{ 'executions.apply'|trans }}</button></noscript>
 </form>
 
-<section class="sy-panel" data-live-region>
+<section class="sy-panel" data-refresh-region="rows">
 <div class="sy-table-wrap">
 <div class="sy-table" role="table" style="--cols: 130px minmax(190px, 1.2fr) 160px 100px 90px 170px minmax(220px, 1fr); --min: 1080px">
 <div class="sy-tr head" role="row"><span role="columnheader">{{ 'col.scheduled'|trans }}</span><span role="columnheader">{{ 'col.job'|trans }}</span><span role="columnheader">{{ 'col.status'|trans }}</span><span role="columnheader">{{ 'col.started'|trans }}</span><span role="columnheader" class="r">{{ 'col.duration'|trans }}</span><span role="columnheader">{{ 'col.trigger'|trans }}</span><span role="columnheader">{{ 'col.outcome'|trans }}</span></div>
@@ -41,5 +40,4 @@
 </div>
 <div class="sy-foot"><span>{{ all ? 'executions.foot_all'|trans : 'executions.foot_quiet'|trans }}</span><span>{{ 'executions.limit'|trans }}</span></div>
 </section>
-</div>
 {% endblock %}
