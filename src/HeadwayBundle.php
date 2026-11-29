@@ -43,6 +43,8 @@ use Headway\Job\OverlapPolicy;
 use Headway\Job\Policies;
 use Headway\Job\PolicyResolver;
 use Headway\Job\TargetRegistry;
+use Headway\Runtime\ExecutionCause;
+use Headway\Runtime\ExecutionInProgress;
 use Headway\Runtime\MessageRunner;
 use Headway\Runtime\RunJob;
 use Headway\Runtime\RunJobHandler;
@@ -51,6 +53,7 @@ use Headway\Schedule\HeadwaySchedule;
 use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
 use Headway\Schedule\SchedulableCommandsPass;
+use Switchyard\Contracts\Correlation\CurrentCauseProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
@@ -287,7 +290,12 @@ final class HeadwayBundle extends AbstractBundle
                 service('headway.lock_factory')->nullOnInvalid(),
                 param('headway.transport'),
             ])
+            ->arg('$inProgress', service(ExecutionInProgress::class))
             ->tag('messenger.message_handler', ['handles' => RunJob::class]);
+        $services->set(ExecutionInProgress::class)->tag('kernel.reset', ['method' => 'reset']);
+        if (interface_exists(CurrentCauseProviderInterface::class)) {
+            $services->set(ExecutionCause::class)->args([service(ExecutionInProgress::class)])->tag('switchyard.cause_provider');
+        }
 
         $services->set(Detector::class)->args([
             service(ExecutionStoreInterface::class),

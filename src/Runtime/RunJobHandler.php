@@ -37,6 +37,7 @@ final readonly class RunJobHandler
         private ?LockFactory $locks = null,
         private string $transport = 'headway_jobs',
         private int $waitDelay = 30,
+        private ?ExecutionInProgress $inProgress = null,
     ) {
     }
 
@@ -76,7 +77,12 @@ final readonly class RunJobHandler
             if (!$this->executions->start($run->executionId, WorkerName::current())) {
                 return;
             }
-            $outcome = $this->runner->run($run->executionId, $job->schedule, $message, $run->scheduledAt, $run->parameters);
+            $this->inProgress?->start($run->executionId);
+            try {
+                $outcome = $this->runner->run($run->executionId, $job->schedule, $message, $run->scheduledAt, $run->parameters);
+            } finally {
+                $this->inProgress?->end();
+            }
             if (null !== $outcome->started) {
                 $this->executions->attachStarted($run->executionId, $outcome->started);
             } else {
