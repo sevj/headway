@@ -10,6 +10,8 @@ of `README.md` for the definition of the public API.
 
 ### Added
 
+- Signals for Flagman (with switchyard-contracts): a run that failed (`headway.job.failed`), did not start (`headway.job.missed`) or runs too long (`headway.job.too_long`), by job, whoever records it: the execution store is decorated when the contracts are there. A stopped scheduler already alerts through the suite's health.
+- A job's page shows "Create an alert…" when Flagman is installed and the user may create rules: the rule editor opens on the job's failures (switchyard-kit's `sy_alert_rule_url()`, needs switchyard-kit 1.4: raise the constraint at release).
 - A home page, the entry of Headway (`/switchyard/headway/`, first item of the menu and the product's home route). It holds links only, no actions:
   - what to handle: jobs whose last runs failed (to the failed execution), a missed or too long run, and paused jobs (to the job);
   - four figures over 24 hours: runs, failed, missed, and the next launch;

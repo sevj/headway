@@ -22,6 +22,7 @@ use Headway\Dashboard\Board;
 use Headway\Dashboard\DashboardController;
 use Headway\Dashboard\HeadwayReferenceResolver;
 use Headway\Dashboard\Suite\HeadwayActivity;
+use Headway\Dashboard\Suite\HeadwayAlertTypes;
 use Headway\Dashboard\Suite\HeadwayHealth;
 use Headway\Dashboard\Suite\HeadwayNavigation;
 use Headway\Dashboard\Suite\HeadwayProduct;
@@ -33,6 +34,7 @@ use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
+use Headway\Execution\SignallingExecutionStore;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Health\HealthChecks;
 use Headway\Job\HostCommandTargets;
@@ -57,6 +59,7 @@ use Switchyard\Contracts\Correlation\CurrentCauseProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
+use Switchyard\Contracts\Signal\AlertTypeProviderInterface;
 use Switchyard\Kit\Health\HealthCheckProviderInterface;
 use Switchyard\Kit\Product\ProductInterface;
 use Switchyard\Ui\Form\FormGuard;
@@ -252,6 +255,13 @@ final class HeadwayBundle extends AbstractBundle
         $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
         $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
         $services->alias(TargetJobStoreInterface::class, DoctrineStorage::class);
+        if (interface_exists(AlertTypeProviderInterface::class)) {
+            // Failed, missed and too long runs as signals for Flagman, whoever records them.
+            $services->set(SignallingExecutionStore::class)
+                ->decorate(ExecutionStoreInterface::class)
+                ->args([service('.inner'), service('event_dispatcher'), service(JobCatalog::class)]);
+            $services->set(HeadwayAlertTypes::class)->args([service(JobCatalog::class)])->tag('switchyard.alert_type_provider');
+        }
 
         $services->set(JobCatalog::class)->args([null, [], service(JobDescriber::class)]);
 

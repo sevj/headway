@@ -14,6 +14,8 @@
 <div class="sub">{% if product %}{{ hw.product(product) }} {% endif %}{{ ('job.from.' ~ job.source.value)|trans({'%schedule%': job.schedule}) }}{% if target %} · {{ 'job.created_by'|trans({'%who%': target.createdBy, '%when%': target.createdAt ? target.createdAt|date('Y-m-d') : '—'}) }}{% endif %}</div>
 </div>
 <div class="sy-actions">
+{% set alert_url = sy_alert_rule_url('headway.job.failed', {job: job.id}) %}
+{% if alert_url %}<a class="sy-btn" href="{{ alert_url }}">{{ sy_icon('alert', 14) }}{{ 'alert.create'|trans }}</a>{% endif %}
 {% if can_operate %}
 {{ hw.post('headway_job_run', job.id, 'job.run_now'|trans, 'play') }}
 {% if paused %}{{ hw.post('headway_job_resume', job.id, 'job.resume'|trans, 'play-circle') }}{% else %}{{ hw.post('headway_job_pause', job.id, 'job.pause'|trans, 'pause') }}{% endif %}

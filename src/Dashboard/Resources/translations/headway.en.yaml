@@ -311,3 +311,10 @@ home:
     upcoming: Upcoming
     all_jobs: all jobs
     nothing_planned: No launch planned.
+alert:
+    job_failed: A run of a job failed
+    job_missed: A run of a job did not start
+    job_too_long: A run of a job runs too long
+    attribute:
+        job: job
+    create: Create an alert…

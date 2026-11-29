@@ -311,3 +311,10 @@ home:
     upcoming: À venir
     all_jobs: tous les jobs
     nothing_planned: Aucun lancement prévu.
+alert:
+    job_failed: Un lancement de job a échoué
+    job_missed: Un lancement de job n'a pas démarré
+    job_too_long: Un lancement de job dure trop longtemps
+    attribute:
+        job: job
+    create: Créer une alerte…
