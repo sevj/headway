@@ -33,7 +33,7 @@ final readonly class HeadwayProduct implements ProductInterface
 
     public function homeRoute(): string
     {
-        return 'headway_jobs';
+        return 'headway_home';
     }
 
     public function mark(): string

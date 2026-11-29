@@ -1,0 +1,18 @@
+{% trans_default_domain 'headway' %}
+{% import '@Headway/_macros.html.twig' as hw %}
+{# The day of every job: its runs, the next launches and the time now. #}
+<div class="hw-timeline">
+<div class="hw-lane hw-axis"><div class="hw-lane-name"></div><div class="hw-track">{% for hour in range(0, 21, 3) %}<span style="left: {{ hour / 24 * 100 }}%">{{ '%02d'|format(hour) }}</span>{% endfor %}{% if now is not null %}<b class="hw-now" style="left: {{ now }}%"><em>{{ 'now'|date('H:i') }}</em></b>{% endif %}</div></div>
+{% for lane in lanes %}
+<a class="hw-lane{{ lane.attention ? ' bad' : '' }}{{ lane.paused ? ' off' : '' }}" href="{{ path('headway_job', {id: lane.job.id}) }}">
+{% set product = headway_product_of(lane.job.id) %}<div class="hw-lane-name"><b class="hw-job">{% if product %}{{ hw.mark(product) }}{% endif %}{{ lane.job.label }}</b><small>{{ lane.paused ? 'status.paused'|trans : hw.words(lane.words) }}</small></div>
+<div class="hw-track">
+{% if lane.band %}<i class="hw-band {{ lane.band.tone }}" style="left: {{ lane.band.from }}%; width: {{ lane.band.width }}%"></i>{% endif %}
+{% if lane.future %}<i class="hw-band future" style="left: {{ lane.future.from }}%; width: {{ lane.future.width }}%"></i>{% endif %}
+{% for run in lane.runs %}<i class="hw-run {{ run.tone }}" style="left: {{ run.at }}%; width: {{ run.width }}%" title="{{ run.title }}"></i>{% endfor %}
+{% for mark in lane.marks %}<i class="hw-mark" style="left: {{ mark }}%"></i>{% endfor %}
+{% if now is not null %}<b class="hw-now" style="left: {{ now }}%"></b>{% endif %}
+</div>
+</a>
+{% endfor %}
+</div>

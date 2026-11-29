@@ -5,6 +5,7 @@ until:
     hours: 'in %hours% h %minutes%'
     days: 'in %count% days'
 nav:
+    home: Home
     jobs: Jobs
     today: Today
     executions: Executions
@@ -285,3 +286,30 @@ job_new:
         timezone: This timezone does not exist.
         schedule: 'This schedule is neither a cron expression ("0 6 * * *") nor an interval ("2 minutes").'
         name: 'A name is lower-case letters, digits, "_", "." and "-".'
+home:
+    title: Headway
+    sub:
+        jobs: '{0} no active job|{1} 1 active job|]1,Inf[ %count% active jobs'
+        paused: '{0} none paused|{1} 1 paused|]1,Inf[ %count% paused'
+        scheduler_ok: scheduler ticking
+        scheduler_down: scheduler not ticking
+    handle: To handle
+    all_executions: all executions
+    failed_in_a_row: '{1} its last run failed|]1,Inf[ %count% runs in a row failed'
+    late: 'the run of %at% did not start (missed)'
+    too_long: 'the run of %at% ran too long'
+    paused_by: 'paused by %by% since %at%'
+    execution: execution
+    job: job
+    nothing: Nothing to handle. Every job runs as planned.
+    figure:
+        runs: Runs · 24 h
+        failed: Failed · 24 h
+        missed: Missed · 24 h
+        next: Next launch
+    today: Today
+    upcoming_mark: upcoming
+    whole_day: the whole day
+    upcoming: Upcoming
+    all_jobs: all jobs
+    nothing_planned: No launch planned.

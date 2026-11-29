@@ -21,7 +21,7 @@ use Psr\Clock\ClockInterface;
  *
  * @internal
  *
- * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, left: ?int, last: ?Execution, strip: list<string>, paused: bool, attention: int}
+ * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, left: ?int, last: ?Execution, strip: list<string>, paused: bool, pausedBy: ?array{paused_at: \DateTimeImmutable, paused_by: string}, attention: int, finished: ?Execution, failedInARow: int}
  * @phpstan-type Lane array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, frequent: bool, runs: list<array{at: float, width: float, tone: string, title: string}>, marks: list<float>, band: ?array{from: float, width: float, tone: string}, future: ?array{from: float, width: float}, paused: bool, attention: bool}
  */
 final readonly class Board
@@ -71,6 +71,16 @@ final readonly class Board
                 ExecutionStatus::Missed, ExecutionStatus::TooLong => 1,
                 default => 0,
             };
+            $failedInARow = 0;
+            foreach ($history as $execution) {
+                if (!$execution->status->isFinished() && ExecutionStatus::TooLong !== $execution->status) {
+                    continue;
+                }
+                if (ExecutionStatus::Failed !== $execution->status) {
+                    break;
+                }
+                ++$failedInARow;
+            }
             $rows[] = [
                 'job' => $job,
                 'words' => ScheduleWords::of($job->trigger),
@@ -79,13 +89,71 @@ final readonly class Board
                 'last' => $last,
                 'strip' => array_reverse(array_map(static fn (Execution $execution): string => $execution->status->tone(), $history)),
                 'paused' => isset($paused[$job->id]),
+                'pausedBy' => $paused[$job->id] ?? null,
                 'attention' => $attention,
+                'finished' => $finished,
+                'failedInARow' => $failedInARow,
             ];
         }
 
         usort($rows, static fn (array $a, array $b): int => [$b['attention'], $a['next'] ?? new \DateTimeImmutable('9999-12-31')] <=> [$a['attention'], $b['next'] ?? new \DateTimeImmutable('9999-12-31')]);
 
         return $rows;
+    }
+
+    /**
+     * The home page: the jobs to handle, the figures of the last 24 hours, today and the next launches.
+     *
+     * @return array<string, mixed>
+     */
+    public function home(): array
+    {
+        $now = $this->now();
+        $rows = $this->jobs();
+
+        $handle = [];
+        foreach ($rows as $row) {
+            if ($row['failedInARow'] > 0 && !$row['paused']) {
+                $handle[] = ['kind' => 'failed', 'rank' => 30 + min(9, $row['failedInARow']), 'row' => $row, 'execution' => $row['finished']];
+            } elseif (1 === $row['attention'] && !$row['paused']) {
+                $handle[] = ['kind' => ExecutionStatus::TooLong === $row['finished']?->status ? 'too_long' : 'late', 'rank' => 20, 'row' => $row, 'execution' => $row['finished']];
+            }
+            if ($row['paused']) {
+                $handle[] = ['kind' => 'paused', 'rank' => 10, 'row' => $row, 'execution' => null];
+            }
+        }
+        usort($handle, static fn (array $a, array $b): int => [$b['rank'], $a['row']['job']->id] <=> [$a['rank'], $b['row']['job']->id]);
+
+        $upcoming = [];
+        foreach ($rows as $row) {
+            if ($row['paused']) {
+                continue;
+            }
+            foreach ($row['job']->nextRuns($now, 3) as $at) {
+                $upcoming[] = ['at' => $at, 'left' => $at->getTimestamp() - $now->getTimestamp(), 'job' => $row['job'], 'target' => $this->targetLabel($row['job'])];
+            }
+        }
+        usort($upcoming, static fn (array $a, array $b): int => [$a['at'], $a['job']->id] <=> [$b['at'], $b['job']->id]);
+
+        return [
+            'jobs' => \count($rows),
+            'paused' => \count(array_filter($rows, static fn (array $row): bool => $row['paused'])),
+            'handle' => $handle,
+            'figures' => $this->figures(),
+            'next' => $upcoming[0] ?? null,
+            'upcoming' => \array_slice($upcoming, 0, 8),
+            'today' => $this->day(),
+        ];
+    }
+
+    private function targetLabel(Job $job): ?string
+    {
+        if (!str_starts_with($job->id, TargetJob::ID_PREFIX)) {
+            return null;
+        }
+        $target = $this->targetJobs->targetJob(substr($job->id, \strlen(TargetJob::ID_PREFIX)));
+
+        return null === $target ? null : ($this->targets->find($target->targetId)->label ?? $target->targetId);
     }
 
     /**

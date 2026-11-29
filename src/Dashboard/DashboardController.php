@@ -52,9 +52,17 @@ final readonly class DashboardController
     }
 
     #[Route('', name: 'headway_home', methods: ['GET'])]
-    public function home(): RedirectResponse
+    public function home(): Response
     {
-        return new RedirectResponse($this->urls->generate('headway_jobs'));
+        $this->access->require(Access::VIEW);
+        $worker = null;
+        foreach ($this->health->all() as $check) {
+            if ('scheduler_worker' === $check->id) {
+                $worker = $check;
+            }
+        }
+
+        return $this->render('home.html.twig', $this->board->home() + ['worker' => $worker]);
     }
 
     #[Route('/jobs', name: 'headway_jobs', methods: ['GET'])]

@@ -1,0 +1,60 @@
+{% extends '@Headway/layout.html.twig' %}
+{% trans_default_domain 'headway' %}
+{% import '@Headway/_macros.html.twig' as hw %}
+
+{% block title %}{{ 'nav.home'|trans }}{% endblock %}
+{% block crumbs %}<span class="here">headway</span>{% endblock %}
+
+{% block body %}
+{# Links only: every action is on the page of the job or of the execution. #}
+<div class="sy-head">
+<div><h1>{{ 'home.title'|trans }}</h1><div class="sub" data-refresh-region="sub">{{ 'home.sub.jobs'|trans({'%count%': jobs - paused}) }} · {{ 'home.sub.paused'|trans({'%count%': paused}) }}{% if worker %} · <span class="{{ worker.status == 'critical' ? 'hw-bad' : '' }}">{{ (worker.status == 'critical' ? 'home.sub.scheduler_down' : 'home.sub.scheduler_ok')|trans }}</span>{% endif %}</div></div>
+<div class="sy-actions">{{ sy_live() }}</div>
+</div>
+
+<section class="sy-panel" data-refresh-region="handle">
+<div class="sy-ph"><h2>{{ 'home.handle'|trans }} {% if handle %}<small>{{ handle|length }}</small>{% endif %}</h2><a href="{{ path('headway_executions') }}">{{ 'home.all_executions'|trans }} →</a></div>
+<div class="sy-feed">
+{% for item in handle %}
+{% set job = item.row.job %}
+{% set tone = item.kind == 'failed' ? 'bad' : (item.kind == 'paused' ? 'off' : 'warning') %}
+<a class="hw-handle {{ tone }}" href="{{ item.execution ? path('headway_execution', {id: item.execution.id}) : path('headway_job', {id: job.id}) }}">
+<span class="sy-dot {{ tone }}"></span>
+<span class="hw-handle-what"><b>{{ job.label }}</b> · {% if item.kind == 'failed' %}{{ 'home.failed_in_a_row'|trans({'%count%': item.row.failedInARow}) }}{% elseif item.kind == 'paused' %}{{ 'home.paused_by'|trans({'%by%': item.row.pausedBy.paused_by ?? '—', '%at%': item.row.pausedBy ? item.row.pausedBy.paused_at|date('Y-m-d H:i') : '—'}) }}{% else %}{{ ('home.' ~ item.kind)|trans({'%at%': item.execution.scheduledAt|date('H:i')}) }}{% endif %}</span>
+{{ hw.source(job) }}
+<span class="hw-handle-go">{{ (item.execution ? 'home.execution' : 'home.job')|trans }} →</span>
+</a>
+{% else %}
+<div class="sy-empty">{{ 'home.nothing'|trans }}</div>
+{% endfor %}
+</div>
+</section>
+
+<div class="sy-stats" data-refresh-region="figures">
+<a class="sy-stat" href="{{ path('headway_executions') }}"><div class="sy-th">{{ 'home.figure.runs'|trans }}</div><div class="v">{{ figures.runs|sy_number }}</div></a>
+<a class="sy-stat" href="{{ path('headway_executions', {status: 'failed'}) }}"><div class="sy-th">{{ 'home.figure.failed'|trans }}</div><div class="v{{ figures.failed > 0 ? ' bad' : '' }}">{{ figures.failed|sy_number }}</div></a>
+<a class="sy-stat" href="{{ path('headway_executions', {status: 'missed'}) }}"><div class="sy-th">{{ 'home.figure.missed'|trans }}</div><div class="v{{ figures.missed > 0 ? ' warning' : '' }}">{{ figures.missed|sy_number }}</div></a>
+{% if next %}<a class="sy-stat" href="{{ path('headway_job', {id: next.job.id}) }}"><div class="sy-th">{{ 'home.figure.next'|trans }}</div><div class="v">{{ next.at|date('H:i') }} <small>{{ next.job.label }}</small></div></a>
+{% else %}<div class="sy-stat"><div class="sy-th">{{ 'home.figure.next'|trans }}</div><div class="v">—</div></div>{% endif %}
+</div>
+
+<section class="sy-panel" data-refresh-region="today">
+<div class="sy-ph"><h2>{{ 'home.today'|trans }}</h2><div class="sy-legend"><span><i class="ok"></i>{{ 'status.succeeded'|trans }}</span><span><i class="bad"></i>{{ 'status.failed'|trans }}</span><span><i class="off"></i>{{ 'home.upcoming_mark'|trans }}</span><a href="{{ path('headway_today') }}">{{ 'home.whole_day'|trans }} →</a></div></div>
+{% if today.lanes %}
+{{ include('@Headway/_timeline.html.twig', {lanes: today.lanes, now: today.now}) }}
+{% else %}
+<div class="sy-empty">{{ 'today.empty'|trans }}</div>
+{% endif %}
+</section>
+
+<section class="sy-panel" data-refresh-region="upcoming">
+<div class="sy-ph"><h2>{{ 'home.upcoming'|trans }}</h2><a href="{{ path('headway_jobs') }}">{{ 'home.all_jobs'|trans }} →</a></div>
+<div class="sy-feed">
+{% for item in upcoming %}
+<a class="hw-next" href="{{ path('headway_job', {id: item.job.id}) }}"><time datetime="{{ item.at|date('c') }}">{{ item.at|date('H:i') }}</time><span><b>{{ item.job.label }}</b> <small>{{ hw.until(item.left) }}</small></span><span class="hw-next-what">{{ hw.source(item.job) }}{% if item.target %} <span class="sy-mu">{{ item.target }}</span>{% endif %}</span></a>
+{% else %}
+<div class="sy-empty">{{ 'home.nothing_planned'|trans }}</div>
+{% endfor %}
+</div>
+</section>
+{% endblock %}

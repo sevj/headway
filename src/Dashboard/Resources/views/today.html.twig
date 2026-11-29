@@ -14,21 +14,7 @@
 <section class="sy-panel">
 <div class="sy-ph"><h2>{{ 'today.timeline'|trans }} <small>{{ 'today.timeline_sub'|trans }}</small></h2><div class="sy-legend"><span><i class="ok"></i>{{ 'status.succeeded'|trans }}</span><span><i class="bad"></i>{{ 'status.failed'|trans }}</span><span><i class="warning"></i>{{ 'today.legend.warning'|trans }}</span><span><i class="info"></i>{{ 'status.skipped_overlap'|trans }}</span><span><i class="off"></i>{{ 'status.paused'|trans }}</span></div></div>
 {% if lanes %}
-<div class="hw-timeline">
-<div class="hw-lane hw-axis"><div class="hw-lane-name"></div><div class="hw-track">{% for hour in range(0, 21, 3) %}<span style="left: {{ hour / 24 * 100 }}%">{{ '%02d'|format(hour) }}</span>{% endfor %}{% if now is not null %}<b class="hw-now" style="left: {{ now }}%"><em>{{ 'now'|date('H:i') }}</em></b>{% endif %}</div></div>
-{% for lane in lanes %}
-<a class="hw-lane{{ lane.attention ? ' bad' : '' }}{{ lane.paused ? ' off' : '' }}" href="{{ path('headway_job', {id: lane.job.id}) }}">
-{% set product = headway_product_of(lane.job.id) %}<div class="hw-lane-name"><b class="hw-job">{% if product %}{{ hw.mark(product) }}{% endif %}{{ lane.job.label }}</b><small>{{ lane.paused ? 'status.paused'|trans : hw.words(lane.words) }}</small></div>
-<div class="hw-track">
-{% if lane.band %}<i class="hw-band {{ lane.band.tone }}" style="left: {{ lane.band.from }}%; width: {{ lane.band.width }}%"></i>{% endif %}
-{% if lane.future %}<i class="hw-band future" style="left: {{ lane.future.from }}%; width: {{ lane.future.width }}%"></i>{% endif %}
-{% for run in lane.runs %}<i class="hw-run {{ run.tone }}" style="left: {{ run.at }}%; width: {{ run.width }}%" title="{{ run.title }}"></i>{% endfor %}
-{% for mark in lane.marks %}<i class="hw-mark" style="left: {{ mark }}%"></i>{% endfor %}
-{% if now is not null %}<b class="hw-now" style="left: {{ now }}%"></b>{% endif %}
-</div>
-</a>
-{% endfor %}
-</div>
+{{ include('@Headway/_timeline.html.twig') }}
 {% else %}
 <div class="sy-empty">{{ 'today.empty'|trans }}</div>
 {% endif %}

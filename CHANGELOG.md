@@ -8,6 +8,16 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Added
+
+- A home page, the entry of Headway (`/switchyard/headway/`, first item of the menu and the product's home route). It holds links only, no actions:
+  - what to handle: jobs whose last runs failed (to the failed execution), a missed or too long run, and paused jobs (to the job);
+  - four figures over 24 hours: runs, failed, missed, and the next launch;
+  - today's timeline, the same as the Today page;
+  - the next launches, with the product and target they start.
+
+  It refreshes itself with the live indicator.
+
 ### Changed
 
 - The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.
