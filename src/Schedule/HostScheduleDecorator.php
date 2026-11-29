@@ -20,6 +20,8 @@ use Symfony\Contracts\Cache\CacheInterface;
  */
 final class HostScheduleDecorator implements ScheduleProviderInterface
 {
+    public const float LOCK_TTL = 30.0;
+
     private ?Schedule $schedule = null;
     private ?string $version = null;
 
@@ -46,7 +48,7 @@ final class HostScheduleDecorator implements ScheduleProviderInterface
         $schedule = new Schedule();
         $this->fill($schedule, $host);
 
-        $lock = $host->getLock() ?? $this->locks?->createLock('headway.schedule.'.$this->name);
+        $lock = $host->getLock() ?? $this->locks?->createLock('headway.schedule.'.$this->name, self::LOCK_TTL);
         if (null !== $lock) {
             $schedule->lock($lock);
         }

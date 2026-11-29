@@ -12,6 +12,9 @@ use Headway\Schedule\Planner;
 use Headway\Tests\Unit\StorageTestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
+use Symfony\Component\Lock\Key;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\Trigger\JitterTrigger;
@@ -36,6 +39,42 @@ final class HostScheduleDecoratorTest extends StorageTestCase
         self::assertCount(2, $messages, 'app:import runs in prod only');
         $triggers = array_map(static fn (RecurringMessage $message): string => $message->getTrigger()::class, $messages);
         self::assertContains(JitterTrigger::class, $triggers, 'app:report is spread by up to 30 s');
+    }
+
+    public function testTheScheduleLockOutlivesACrashedWorkerByTheMarginOnly(): void
+    {
+        $host = (new Schedule())->add(RecurringMessage::every('1 minute', new RunCommandMessage('app:import')));
+        $store = new class implements PersistingStoreInterface {
+            public ?float $ttl = null;
+            private bool $held = false;
+
+            public function save(Key $key): void
+            {
+                $this->held = true;
+            }
+
+            public function delete(Key $key): void
+            {
+                $this->held = false;
+            }
+
+            public function exists(Key $key): bool
+            {
+                return $this->held;
+            }
+
+            public function putOffExpiration(Key $key, float $ttl): void
+            {
+                $this->ttl = $ttl;
+            }
+        };
+        $decorator = new HostScheduleDecorator($host, 'default', new Planner($this->storage, $this->storage, new PolicyResolver(), $this->clock), new JobDescriber(), new ArrayAdapter(), new LockFactory($store));
+
+        $lock = $decorator->getSchedule()->getLock();
+        self::assertNotNull($lock);
+        self::assertTrue($lock->acquire());
+
+        self::assertSame(HostScheduleDecorator::LOCK_TTL, $store->ttl, 'Symfony\'s 300 s default kept the successor waiting for minutes');
     }
 
     public function testTheApplicationPinsAJobId(): void

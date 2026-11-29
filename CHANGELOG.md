@@ -8,6 +8,12 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-29
+
+### Fixed
+
+- The schedule lock lives 30 s past its worker's last tick instead of Symfony's 300 s default: after a crash or a killed container, the next scheduler worker takes over at the next due run (plus 30 s) instead of up to ten minutes later with no job scheduled. Symfony keeps refreshing it up to the next run while the worker lives.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added
