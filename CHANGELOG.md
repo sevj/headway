@@ -8,6 +8,8 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-29
+
 ### Added
 
 - While a job runs, Headway tells the other Switchyard products that its execution is the cause of what they record (`headway:execution:{id}`, through switchyard-contracts' `CurrentCauseProviderInterface`): Signalbox links each outbound call to the job execution that made it.
