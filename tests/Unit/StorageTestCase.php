@@ -23,6 +23,6 @@ abstract class StorageTestCase extends TestCase
 
     protected function at(string $time): \DateTimeImmutable
     {
-        return new \DateTimeImmutable($time, new \DateTimeZone('UTC'));
+        return $this->clock->now()->modify($time);
     }
 }
