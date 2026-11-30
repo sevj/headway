@@ -8,6 +8,8 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Added
 - An execution's page shows what it started in the other Switchyard products: the Fluxx run a job launched, the calls
   it made through Signalbox, the alerts Flagman raised about it. It is switchyard-kit's "Started" block
