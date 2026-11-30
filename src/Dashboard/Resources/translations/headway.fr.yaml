@@ -81,6 +81,9 @@ note:
     target_cancelled: '%value% a été annulé'
     cancelled_queued: 'annulé par %value% avant de tourner'
     cancelled_following: 'annulé par %value% : Headway ne le suit plus, ce qu''il a lancé tourne peut-être encore'
+    worker_lost: 'le worker %value% s''est arrêté pendant le job : verrou repris'
+    lock_expired: 'le verrou du job a expiré avant la fin du run'
+    lock_released: 'verrou libéré par %value%'
     target_unknown: 'plus aucun produit installé ne connaît %value%'
 outcome:
     missed_group: '%count% runs manqués, jusqu''à %until%'
@@ -113,6 +116,9 @@ jobs:
         failed: un job de ce groupe est en échec
         missed: un job de ce groupe a raté un lancement
 job:
+    lock:
+        held: 'Un run tient le verrou du job depuis %since% sur %worker% (jusqu''à %until% au plus tard) : les autres runs attendent ou sont sautés.'
+        release: Libérer le verrou
     jitter: Décalage aléatoire
     jitter_value: 'jusqu''à %seconds% s'
     environments: Environnements
@@ -130,6 +136,8 @@ job:
     delete: Supprimer
     done:
         ran: 'Le run est parti dans le transport des jobs.'
+        unlocked: 'Verrou libéré : le prochain run partira normalement, celui qui le tenait est noté en échec.'
+        not_locked: 'Aucun verrou n''était tenu.'
         paused: 'Le job est en pause : ses runs planifiés sont sautés jusqu''à la reprise.'
         resumed: 'Le job tourne de nouveau selon son planning.'
     paused_notice: 'Mis en pause par %who% le %when%. Ses runs planifiés sont sautés ; « Lancer maintenant » marche toujours.'

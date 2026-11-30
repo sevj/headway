@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Headway\Runtime;
 
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLocks;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\Note;
 use Headway\Execution\Outcome;
@@ -38,6 +39,7 @@ final readonly class RunJobHandler
         private string $transport = 'headway_jobs',
         private int $waitDelay = 30,
         private ?ExecutionInProgress $inProgress = null,
+        private ?JobLocks $jobLocks = null,
     ) {
     }
 
@@ -59,8 +61,17 @@ final readonly class RunJobHandler
 
         $policies = $this->policies->for($job->id);
         $lock = null;
-        if (OverlapPolicy::Allow !== $policies->overlap && null !== $this->locks) {
-            $lock = $this->locks->createLock('headway.job.'.$job->id, max(3600, 2 * ($policies->maxDuration ?? 0)), false);
+        $owner = null;
+        $ttl = max(3600, 2 * ($policies->maxDuration ?? 0));
+        if (OverlapPolicy::Allow !== $policies->overlap && null !== $this->jobLocks) {
+            if (!$this->jobLocks->acquire($job->id, $run->executionId, $ttl)) {
+                $this->overlapping($run, $policies->overlap, [] === $job->transports ? [$this->transport] : $job->transports);
+
+                return;
+            }
+            $owner = $this->jobLocks;
+        } elseif (OverlapPolicy::Allow !== $policies->overlap && null !== $this->locks) {
+            $lock = $this->locks->createLock('headway.job.'.$job->id, $ttl, false);
             if (!$lock->acquire()) {
                 $this->overlapping($run, $policies->overlap, [] === $job->transports ? [$this->transport] : $job->transports);
 
@@ -90,6 +101,7 @@ final readonly class RunJobHandler
             }
         } finally {
             $this->release($lock);
+            $owner?->release($job->id, $run->executionId);
         }
     }
 

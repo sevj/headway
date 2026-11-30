@@ -11,7 +11,8 @@ use Switchyard\Contracts\Reference\ObjectReference;
 use Switchyard\Contracts\Schedule\TargetStatus;
 
 /**
- * Finds runs that never started and runs past their maximum duration.
+ * Finds runs that never started and runs past their maximum duration, and takes back the locks of jobs whose
+ * worker stopped mid-run.
  *
  * @internal
  */
@@ -23,16 +24,17 @@ final readonly class Detector
         private ClockInterface $clock,
         private int $grace = 120,
         private TargetRegistry $targets = new TargetRegistry(),
+        private ?JobLocks $locks = null,
     ) {
     }
 
     /**
-     * @return array{missed: int, too_long: int, ended: int}
+     * @return array{missed: int, too_long: int, ended: int, lost: int}
      */
     public function detect(): array
     {
         $now = $this->clock->now();
-        $found = ['missed' => 0, 'too_long' => 0, 'ended' => 0];
+        $found = ['missed' => 0, 'too_long' => 0, 'ended' => 0, 'lost' => $this->locks?->sweep() ?? 0];
 
         foreach ($this->executions->followingStarted() as $execution) {
             if ($this->follow($execution)) {
