@@ -9,6 +9,12 @@ of `README.md` for the definition of the public API.
 ## [Unreleased]
 
 ### Added
+- The suite's links (switchyard-contracts' experimental `Link`, drawn by switchyard-kit's yard plan): each job
+  declares that it schedules its target, whether it comes from `headway.schedule` (`config:…`), the screens
+  (`screen:…`) or a product's tasks (`task:<product>.…`, drawn as that product's maintenance). A job on one of the
+  application's commands has no target of its own: a `#[Link]` on the command starts from the jobs that run it.
+  Headway tells what went through from its executions, and a run recorded as a cause by another product
+  (`headway:execution:<id>`, a Signalbox call made by a command) counts for its job.
 
 - Signals for Flagman (with switchyard-contracts): a run that failed (`headway.job.failed`), did not start (`headway.job.missed`) or runs too long (`headway.job.too_long`), by job, whoever records it: the execution store is decorated when the contracts are there. A stopped scheduler already alerts through the suite's health.
 - A job's page shows "Create an alert…" when Flagman is installed and the user may create rules: the rule editor opens on the job's failures (switchyard-kit's `sy_alert_rule_url()`, needs switchyard-kit 1.4: raise the constraint at release).

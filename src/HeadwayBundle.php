@@ -26,6 +26,7 @@ use Headway\Dashboard\JobGroups;
 use Headway\Dashboard\Suite\HeadwayActivity;
 use Headway\Dashboard\Suite\HeadwayAlertTypes;
 use Headway\Dashboard\Suite\HeadwayHealth;
+use Headway\Dashboard\Suite\HeadwayLinks;
 use Headway\Dashboard\Suite\HeadwayNavigation;
 use Headway\Dashboard\Suite\HeadwayProduct;
 use Headway\Dashboard\Suite\HeadwaySearch;
@@ -58,11 +59,13 @@ use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
 use Headway\Schedule\SchedulableCommandsPass;
 use Switchyard\Contracts\Correlation\CurrentCauseProviderInterface;
+use Switchyard\Contracts\Link\LinkProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
 use Switchyard\Contracts\Signal\AlertTypeProviderInterface;
 use Switchyard\Kit\Health\HealthCheckProviderInterface;
+use Switchyard\Kit\Link\LinkCauseResolverInterface;
 use Switchyard\Kit\Product\ProductInterface;
 use Switchyard\Ui\Form\FormGuard;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
@@ -437,6 +440,21 @@ final class HeadwayBundle extends AbstractBundle
             param('headway.config_targets'),
         ]);
         $services->set(SuiteLinksExtension::class)->args([service(SuiteLinks::class)])->tag('twig.extension');
+        if (interface_exists(LinkProviderInterface::class) && interface_exists(LinkCauseResolverInterface::class)) {
+            $services->set(HeadwayLinks::class)
+                ->args([
+                    service(JobCatalog::class),
+                    service(TargetJobStoreInterface::class),
+                    service(HostCommandTargets::class),
+                    service(ExecutionStoreInterface::class),
+                    param('headway.config_targets'),
+                    service('logger')->nullOnInvalid(),
+                ])
+                ->tag('switchyard.link_provider')
+                ->tag('switchyard.link_activity_provider')
+                ->tag('switchyard.link_origin_provider')
+                ->tag('switchyard.link_cause_resolver');
+        }
         $services->set(HeadwayReferenceResolver::class)
             ->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('router')])
             ->tag('switchyard.reference_resolver');
