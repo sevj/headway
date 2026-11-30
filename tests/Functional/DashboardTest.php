@@ -164,7 +164,7 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('fake:run:run-1', $this->page('/switchyard/headway/executions/'.$run), 'what it started, with the product mark');
     }
 
-    public function testTheSuiteHomeShowsHeadwaysCardHealthAndActivity(): void
+    public function testTheSuiteHomeShowsHeadwaysBlockWithItsHealth(): void
     {
         if (!interface_exists(\Switchyard\Kit\Health\HealthCheckProviderInterface::class)) {
             self::markTestSkipped('The suite pages come with switchyard-kit 0.3.');
@@ -173,9 +173,10 @@ final class DashboardTest extends WebTestCase
         $this->storage->finish($failed, Outcome::failure(new \RuntimeException('boom')));
 
         $home = $this->page('/switchyard');
-        self::assertStringContainsString("Failed 24\u{a0}h", $home);
-        self::assertStringContainsString('app:import --source=erp failed', $home);
+        self::assertStringContainsString('<details class="sy-panel gp-prod" id="headway"', $home, 'the suite page has a block for Headway, its health');
+        self::assertStringContainsString('next launch', $home, 'its headline, from the health details');
         self::assertStringContainsString('scheduler worker', $home, 'the critical check needs attention');
+        self::assertStringNotContainsString("Failed 24\u{a0}h", $home, 'the figures of the day are gone from the suite page');
 
         $this->browser->request('GET', '/switchyard/search?q=import');
         self::assertStringContainsString('app:import --source=erp', (string) $this->browser->getResponse()->getContent());
