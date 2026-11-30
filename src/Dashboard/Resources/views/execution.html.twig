@@ -49,4 +49,5 @@
 {% if execution.output %}<pre class="sy-code">{{ execution.output }}</pre>{% else %}<div class="sy-empty">{{ 'execution.no_output'|trans }}</div>{% endif %}
 </section>
 </div>
+{{ sy_caused('headway:execution:' ~ execution.id) }}
 {% endblock %}
