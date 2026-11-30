@@ -81,6 +81,9 @@ note:
     target_cancelled: '%value% was cancelled'
     cancelled_queued: 'cancelled by %value% before it ran'
     cancelled_following: 'cancelled by %value%: Headway stopped following it, the work it started may still be going'
+    worker_lost: 'worker %value% stopped during the job: its lock was taken back'
+    lock_expired: 'the job''s lock expired before the run ended'
+    lock_released: 'lock released by %value%'
     target_unknown: 'no installed product knows %value% any more'
 outcome:
     missed_group: '%count% runs missed, until %until%'
@@ -113,6 +116,9 @@ jobs:
         failed: a job of this group is failing
         missed: a job of this group missed a run
 job:
+    lock:
+        held: 'A run holds the job''s lock since %since% on %worker% (until %until% at most): other runs wait or are skipped.'
+        release: Release the lock
     jitter: Jitter
     jitter_value: 'up to %seconds% s'
     environments: Environments
@@ -130,6 +136,8 @@ job:
     delete: Delete
     done:
         ran: 'The run was sent to the job transport.'
+        unlocked: 'Lock released: the next run starts normally, the one that held it is marked failed.'
+        not_locked: 'No lock was held.'
         paused: 'The job is paused: its scheduled runs are skipped until it is resumed.'
         resumed: 'The job runs on its schedule again.'
     paused_notice: 'Paused by %who% at %when%. Its scheduled runs are skipped; "Run now" still works.'

@@ -28,7 +28,7 @@ final class DetectorTest extends StorageTestCase
 
         $detector = new Detector($this->storage, new PolicyResolver(jobs: ['command:app:import' => ['max_duration' => 60]]), $this->clock);
 
-        self::assertSame(['missed' => 1, 'too_long' => 1, 'ended' => 0], $detector->detect());
+        self::assertSame(['missed' => 1, 'too_long' => 1, 'ended' => 0, 'lost' => 0], $detector->detect());
         self::assertSame(ExecutionStatus::Missed, $this->storage->get($waiting)?->status);
         $flagged = $this->storage->get($long);
         self::assertSame(ExecutionStatus::TooLong, $flagged?->status);

@@ -38,6 +38,8 @@ use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\Doctrine\HeadwaySchema;
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLocks;
+use Headway\Execution\JobLockStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\SignallingExecutionStore;
 use Headway\Execution\TargetFinishedListener;
@@ -56,6 +58,7 @@ use Headway\Runtime\ExecutionInProgress;
 use Headway\Runtime\MessageRunner;
 use Headway\Runtime\RunJob;
 use Headway\Runtime\RunJobHandler;
+use Headway\Runtime\WorkerRegistration;
 use Headway\Schedule\DecorateSchedulesPass;
 use Headway\Schedule\HeadwaySchedule;
 use Headway\Schedule\HeartbeatListener;
@@ -79,6 +82,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
+use Symfony\Component\Messenger\Event\WorkerStartedEvent;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
@@ -311,6 +315,11 @@ final class HeadwayBundle extends AbstractBundle
         $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
         $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
         $services->alias(TargetJobStoreInterface::class, DoctrineStorage::class);
+        $services->alias(JobLockStoreInterface::class, DoctrineStorage::class);
+        // One run of a job at a time, through a lock that names its execution and its worker, taken back when that worker is gone.
+        $services->set(JobLocks::class)->args([service(JobLockStoreInterface::class), service(ExecutionStoreInterface::class), service('clock')]);
+        $services->set(WorkerRegistration::class)->args([service(JobLockStoreInterface::class)])
+            ->tag('kernel.event_listener', ['event' => WorkerStartedEvent::class]);
         if (interface_exists(AlertTypeProviderInterface::class)) {
             // Failed, missed and too long runs as signals for Flagman, whoever records them.
             $services->set(SignallingExecutionStore::class)
@@ -358,6 +367,7 @@ final class HeadwayBundle extends AbstractBundle
                 param('headway.transport'),
             ])
             ->arg('$inProgress', service(ExecutionInProgress::class))
+            ->arg('$jobLocks', service(JobLocks::class))
             ->tag('messenger.message_handler', ['handles' => RunJob::class]);
         $services->set(ExecutionInProgress::class)->tag('kernel.reset', ['method' => 'reset']);
         if (interface_exists(CurrentCauseProviderInterface::class)) {
@@ -370,6 +380,7 @@ final class HeadwayBundle extends AbstractBundle
             service('clock'),
             $config['missed_run_grace'],
             service(TargetRegistry::class),
+            service(JobLocks::class),
         ]);
         if (class_exists(TargetFinished::class)) {
             $services->set(TargetFinishedListener::class)->args([service(Detector::class)])
@@ -443,6 +454,7 @@ final class HeadwayBundle extends AbstractBundle
                 service(HomeStatus::class),
                 service(JobGroups::class),
                 '%kernel.environment%',
+                service(JobLocks::class),
             ])
             ->tag('controller.service_arguments');
         $services->set(JobGroups::class)->args([service(SuiteLinks::class)]);

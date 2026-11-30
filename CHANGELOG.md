@@ -9,6 +9,14 @@ of `README.md` for the definition of the public API.
 ## [Unreleased]
 
 ### Added
+- One run of a job at a time, through a lock kept in the database (`headway_lock`, created by `switchyard:setup`)
+  that names the execution and the worker holding it, as Fluxx does. A lock left by a worker that stopped mid-job
+  (a container restarted, a process killed) is taken back as soon as it is known: when the execution it protected
+  is over, when a newer worker started in its place (workers record themselves in `headway_worker`), or when it
+  expires. The run it protected is then marked failed with the reason, instead of every next run being skipped
+  as an overlap for up to an hour. `headway:detect` takes such locks back every minute, and an operator can release
+  a job's lock from its page. The Symfony lock factory (`headway.lock_factory`) still keeps one scheduler worker at
+  a time.
 - A run that follows a target (a Fluxx workflow) ends as soon as the target dispatches switchyard-contracts'
   `TargetFinished`, instead of on the detector's next poll, about a minute later. The poll stays the safety net.
 - The suite's links (switchyard-contracts' experimental `Link`, drawn by switchyard-kit's yard plan): each job

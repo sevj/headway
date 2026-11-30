@@ -6,11 +6,14 @@ namespace Headway\Execution\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
 use Headway\Execution\Execution;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLock;
+use Headway\Execution\JobLockStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\Note;
 use Headway\Execution\Outcome;
@@ -25,7 +28,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Uid\Ulid;
 
-final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface
+final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface, JobLockStoreInterface
 {
     private const string FORMAT = 'Y-m-d H:i:s';
 
@@ -33,6 +36,8 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
     private string $overrides;
     private string $heartbeats;
     private string $jobs;
+    private string $locks;
+    private string $workers;
     private \DateTimeZone $utc;
     private HeadwaySchema $schema;
 
@@ -47,6 +52,8 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         $this->overrides = $tablePrefix.'override';
         $this->heartbeats = $tablePrefix.'heartbeat';
         $this->jobs = $tablePrefix.'job';
+        $this->locks = $tablePrefix.'lock';
+        $this->workers = $tablePrefix.'worker';
         $this->utc = new \DateTimeZone('UTC');
     }
 
@@ -430,6 +437,60 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         return $beats;
     }
 
+    public function tryLock(string $jobId, string $executionId, string $worker, \DateTimeImmutable $expiresAt): bool
+    {
+        try {
+            $this->connection->insert($this->locks, [
+                'job_id' => $jobId,
+                'execution_id' => $executionId,
+                'worker' => mb_substr($worker, 0, 190),
+                'acquired_at' => $this->time($this->clock->now()),
+                'expires_at' => $this->time($expiresAt),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function lockOf(string $jobId): ?JobLock
+    {
+        $row = $this->connection->fetchAssociative(\sprintf('SELECT * FROM %s WHERE job_id = ?', $this->locks), [$jobId]);
+
+        return false === $row ? null : $this->hydrateLock($row);
+    }
+
+    public function locks(): array
+    {
+        return array_map($this->hydrateLock(...), $this->connection->fetchAllAssociative(\sprintf('SELECT * FROM %s ORDER BY acquired_at', $this->locks)));
+    }
+
+    public function unlock(string $jobId, string $executionId): bool
+    {
+        return 1 === $this->connection->delete($this->locks, ['job_id' => $jobId, 'execution_id' => $executionId]);
+    }
+
+    public function registerWorker(string $instance, string $host, int $pid): void
+    {
+        $this->connection->delete($this->workers, ['instance' => $instance]);
+        $this->connection->insert($this->workers, [
+            'instance' => mb_substr($instance, 0, 190),
+            'host' => mb_substr($host, 0, 190),
+            'pid' => $pid,
+            'started_at' => $this->time($this->clock->now()),
+        ]);
+        $this->connection->executeStatement(\sprintf('DELETE FROM %s WHERE started_at < ?', $this->workers), [$this->time($this->clock->now()->modify('-30 days'))]);
+    }
+
+    public function workerReplaced(string $instance): bool
+    {
+        return false !== $this->connection->fetchOne(
+            \sprintf('SELECT later.instance FROM %1$s owner JOIN %1$s later ON later.host = owner.host AND later.pid = owner.pid AND later.started_at > owner.started_at WHERE owner.instance = ?', $this->workers),
+            [$instance],
+        );
+    }
+
     /**
      * @return list<string>
      */
@@ -492,6 +553,20 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         };
 
         return $normalize($current) === $normalize($values);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateLock(array $row): JobLock
+    {
+        return new JobLock(
+            $this->string($row['job_id']),
+            $this->string($row['execution_id']),
+            $this->string($row['worker']),
+            $this->read($this->string($row['acquired_at'])),
+            $this->read($this->string($row['expires_at'])),
+        );
     }
 
     /**

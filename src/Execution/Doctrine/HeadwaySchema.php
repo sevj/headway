@@ -25,6 +25,8 @@ final class HeadwaySchema extends DbalSchemaProvider
     private string $overrides;
     private string $heartbeats;
     private string $jobs;
+    private string $locks;
+    private string $workers;
 
     public function __construct(Connection $connection, string $tablePrefix = 'headway_')
     {
@@ -36,6 +38,8 @@ final class HeadwaySchema extends DbalSchemaProvider
         $this->overrides = $tablePrefix.'override';
         $this->heartbeats = $tablePrefix.'heartbeat';
         $this->jobs = $tablePrefix.'job';
+        $this->locks = $tablePrefix.'lock';
+        $this->workers = $tablePrefix.'worker';
     }
 
     public function product(): string
@@ -101,6 +105,22 @@ final class HeadwaySchema extends DbalSchemaProvider
         $jobs->addColumn('created_at', self::TIME);
         $jobs->addColumn('updated_at', self::TIME);
         $jobs->setPrimaryKey(['name']);
+
+        $locks = $schema->createTable($this->locks);
+        $locks->addColumn('job_id', Types::STRING, ['length' => 190]);
+        $locks->addColumn('execution_id', Types::STRING, ['length' => 26]);
+        $locks->addColumn('worker', Types::STRING, ['length' => 190]);
+        $locks->addColumn('acquired_at', self::TIME);
+        $locks->addColumn('expires_at', self::TIME);
+        $locks->setPrimaryKey(['job_id']);
+
+        $workers = $schema->createTable($this->workers);
+        $workers->addColumn('instance', Types::STRING, ['length' => 190]);
+        $workers->addColumn('host', Types::STRING, ['length' => 190]);
+        $workers->addColumn('pid', Types::INTEGER);
+        $workers->addColumn('started_at', self::TIME);
+        $workers->setPrimaryKey(['instance']);
+        $workers->addIndex(['host', 'pid'], $this->workers.'_by_process');
     }
 
     protected function upgradeSteps(): array

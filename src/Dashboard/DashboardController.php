@@ -7,6 +7,7 @@ namespace Headway\Dashboard;
 use Headway\Dashboard\Home\HomeStatus;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLocks;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
@@ -49,6 +50,7 @@ final readonly class DashboardController
         private HomeStatus $home,
         private JobGroups $groups,
         private string $environment = 'prod',
+        private ?JobLocks $locks = null,
     ) {
     }
 
@@ -136,7 +138,7 @@ final readonly class DashboardController
         $this->access->require(Access::VIEW);
         $job = $this->board->job($id) ?? throw new NotFoundHttpException(\sprintf('No job "%s".', $id));
 
-        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment]);
+        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment, 'lock' => $this->locks?->held($id)]);
     }
 
     #[Route('/jobs/{id}/run', name: 'headway_job_run', requirements: ['id' => '.+'], methods: ['POST'])]
@@ -164,6 +166,14 @@ final readonly class DashboardController
         $this->states->resume($id);
 
         return $this->back($id, 'resumed');
+    }
+
+    #[Route('/jobs/{id}/unlock', name: 'headway_job_unlock', requirements: ['id' => '.+'], methods: ['POST'])]
+    public function unlock(Request $request, string $id): RedirectResponse
+    {
+        $this->operable($request, 'headway_job_unlock', $id);
+
+        return $this->back($id, true === $this->locks?->releaseByOperator($id, $this->access->operator()) ? 'unlocked' : 'not_locked');
     }
 
     #[Route('/jobs/{id}/delete', name: 'headway_job_delete', requirements: ['id' => '.+'], methods: ['POST'])]
