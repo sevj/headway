@@ -20,7 +20,7 @@
 <div class="hw-hello-live">{{ sy_live() }}</div>
 
 <div data-refresh-region="home" class="hw-hello {{ status.state }}">
-<img class="hw-hello-mark" src="{{ sy_asset('headway', 'favicon.svg') }}" width="56" height="56" alt="">
+{{ sy_mark('headway', 56) }}
 
 {% if status.state == 'failing' %}
 <h1>{{ 'home.failing.title'|trans({'%count%': status.problems|length}) }}</h1>
