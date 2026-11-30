@@ -29,6 +29,8 @@
 
 {% if app.request.query.get('done') %}<div class="sy-notice"><span class="sy-dot ok"></span><div>{{ ('job.done.' ~ app.request.query.get('done'))|trans }}</div></div>{% endif %}
 {% if paused %}<div class="sy-notice"><span class="sy-dot off"></span><div>{{ 'job.paused_notice'|trans({'%who%': paused.paused_by, '%when%': paused.paused_at|date('Y-m-d H:i')}) }}</div></div>{% endif %}
+{{ sy_links('headway:job:' ~ job.id) }}
+
 {% if failedInARow >= 2 %}<div class="sy-notice bad"><span class="sy-dot bad"></span><div><b>{{ 'job.failed_in_a_row'|trans({'%count%': failedInARow}) }}</b> {{ last.errorMessage|default('')|sy_truncate(160) }} <a href="{{ path('headway_execution', {id: last.id}) }}">{{ 'job.see_execution'|trans }} →</a></div></div>{% endif %}
 
 <div class="sy-split even">
