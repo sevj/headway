@@ -56,7 +56,7 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('every minute', $jobs, 'an interval in words');
         self::assertStringNotContainsString('every 60 seconds', $jobs, 'the words say it all');
         self::assertStringContainsString('every day at 03:00', $jobs, 'a product task\'s cron in words');
-        self::assertStringContainsString('class="hw-strip"', $jobs);
+        self::assertStringContainsString('class="sy-strip"', $jobs);
         self::assertMatchesRegularExpression('/sy-tr bad.*app:import --source=erp/s', $jobs, 'a failing job comes first, tinted');
 
         $job = $this->page('/switchyard/headway/jobs/command:app:import --source=erp');
@@ -78,11 +78,56 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('class="hw-timeline"', $today);
         self::assertStringContainsString('hw-run bad', $today);
 
-        $health = $this->page('/switchyard/headway/health');
-        self::assertStringContainsString('scheduler worker', $health);
+        $home = $this->page('/switchyard/headway/');
+        self::assertStringContainsString('data-refresh-region="home" class="hw-hello failing"', $home, 'the home page is live');
+        self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"><strong>app:import --source=erp</strong><span class="what">The ERP did not answer within 240 s</span><span class="at">[0-9 -]*14:06</span></a>#', $home, 'a failing job links to its failed execution');
+        self::assertStringContainsString('<strong>Scheduler worker</strong>', $home, 'a critical check is a failure');
+        self::assertStringNotContainsString('Follow the runs', $home, 'a missed run is not a failure');
+        self::assertStringContainsString('<a class="sy-btn pri" href="/switchyard/headway/executions?status=failed">See the failures →</a>', $home);
+        self::assertStringContainsString('<p class="hw-hello-more"><a href="/switchyard/headway/today">', $home);
+        self::assertSame(1, substr_count($home, 'href="/switchyard/headway/today"'), 'the day, from the home page only: no Today item in the menu');
+        self::assertStringContainsString('href="/switchyard/headway/jobs"', $home, 'the menu writes its links so');
+        self::assertStringNotContainsString('sy-stat', $home, 'the figures stay on their screens');
+        self::assertStringNotContainsString('/run"', $home, 'no action from the home page');
+        self::assertStringNotContainsString('/jobs/new', $home);
+
+        $this->browser->request('GET', '/switchyard/headway/health');
+        self::assertResponseRedirects('/switchyard#headway', 301, 'the health page moved to the suite\'s general page');
+        self::assertDoesNotMatchRegularExpression('#class="sy-nav[^"]*" href="/switchyard/headway/health"#', $home, 'no Health item in the menu');
 
         $form = $this->page('/switchyard/headway/jobs/new');
         self::assertStringContainsString('fake.workflow.sync', $form);
+    }
+
+    public function testTheCalmHomePageNamesTheNextLaunch(): void
+    {
+        $this->beat();
+
+        $home = $this->page('/switchyard/headway/');
+        self::assertStringContainsString('class="hw-hello calm"', $home);
+        self::assertStringContainsString('<h1>All good.</h1>', $home);
+        self::assertMatchesRegularExpression('#Next launch: <a href="/switchyard/headway/jobs/[^"]+">[^<]+</a> at [0-9 -]*\d\d:\d\d, in [^.]+\.#', $home);
+    }
+
+    public function testTheHomePageSaysWhatIsRunning(): void
+    {
+        $this->beat();
+        $run = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $this->storage->start($run, 'web-1:42');
+
+        $home = $this->page('/switchyard/headway/');
+        self::assertStringContainsString('class="hw-hello running"', $home);
+        self::assertStringContainsString('<h1>Running.</h1>', $home);
+        self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($run, '#').'">app:import --source=erp</a> has been running for \d+ (s|min)\.#', $home);
+    }
+
+    private function beat(): void
+    {
+        $catalog = self::getContainer()->get(\Headway\Job\JobCatalog::class);
+        \assert($catalog instanceof \Headway\Job\JobCatalog);
+        foreach ($catalog->names() as $schedule) {
+            $this->storage->beat($schedule, 'web-1:7');
+        }
     }
 
     public function testOtherProductsLinkToAnExecutionThroughItsReference(): void
@@ -109,8 +154,9 @@ final class DashboardTest extends WebTestCase
 
         $jobs = $this->page('/switchyard/headway/jobs');
         self::assertMatchesRegularExpression('/hw-job"><span class="hw-mark-icon" aria-hidden="true"><svg class="fake-mark".*?Prune/s', $jobs, 'the product task carries the product mark');
-        self::assertMatchesRegularExpression('/sy-chip hw-product".*?fake-mark.*?Fake/s', $jobs, 'and the product chip in the source column');
-        self::assertDoesNotMatchRegularExpression('/fake-mark[^\n]*app:import/', $jobs, 'a job of the application has no product mark');
+        self::assertMatchesRegularExpression('/<summary data-refresh-region="head-product-fake">.*?fake-mark.*?<strong>Fake/s', $jobs, 'and its maintenance group carries the product mark and name');
+        self::assertDoesNotMatchRegularExpression('/fake-mark[^\n]*app:import --source=erp/', $jobs, 'a job of the application has no product mark');
+        self::assertStringContainsString('<small>app:import --source=prune</small>', $jobs, 'a product task shows the command it runs, with its arguments');
 
         foreach (['/switchyard/headway/jobs/screen:sync_2min', '/switchyard/headway/executions', '/switchyard/headway/executions/'.$run, '/switchyard/headway/today'] as $url) {
             self::assertStringContainsString('fake-mark', $this->page($url), $url);
@@ -118,7 +164,7 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('fake:run:run-1', $this->page('/switchyard/headway/executions/'.$run), 'what it started, with the product mark');
     }
 
-    public function testTheSuiteHomeShowsHeadwaysCardHealthAndActivity(): void
+    public function testTheSuiteHomeShowsHeadwaysBlockWithItsHealth(): void
     {
         if (!interface_exists(\Switchyard\Kit\Health\HealthCheckProviderInterface::class)) {
             self::markTestSkipped('The suite pages come with switchyard-kit 0.3.');
@@ -127,9 +173,10 @@ final class DashboardTest extends WebTestCase
         $this->storage->finish($failed, Outcome::failure(new \RuntimeException('boom')));
 
         $home = $this->page('/switchyard');
-        self::assertStringContainsString("Failed 24\u{a0}h", $home);
-        self::assertStringContainsString('app:import --source=erp failed', $home);
+        self::assertStringContainsString('<details class="sy-panel gp-prod" id="headway"', $home, 'the suite page has a block for Headway, its health');
+        self::assertStringContainsString('next launch', $home, 'its headline, from the health details');
         self::assertStringContainsString('scheduler worker', $home, 'the critical check needs attention');
+        self::assertStringNotContainsString("Failed 24\u{a0}h", $home, 'the figures of the day are gone from the suite page');
 
         $this->browser->request('GET', '/switchyard/search?q=import');
         self::assertStringContainsString('app:import --source=erp', (string) $this->browser->getResponse()->getContent());
@@ -141,9 +188,6 @@ final class DashboardTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Planifier une cible', (string) $this->browser->getResponse()->getContent());
-
-        $this->browser->request('GET', '/switchyard/headway/health', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
-        self::assertStringContainsString('Aucun worker scheduler ne lit', (string) $this->browser->getResponse()->getContent());
 
         $this->storage->recordMissed('command:headway:detect', 'headway', new \DateTimeImmutable('2026-11-28 13:00', new \DateTimeZone('UTC')), null, 'worker_down');
         $this->browser->request('GET', '/switchyard/headway/executions', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
@@ -165,6 +209,32 @@ final class DashboardTest extends WebTestCase
         $page = $this->browser->followRedirect();
         $this->browser->submit($page->selectButton('Resume')->form());
         self::assertFalse($this->storage->isPaused('command:app:import --source=erp'));
+    }
+
+    public function testTheExecutionsComeFiftyAPage(): void
+    {
+        for ($i = 0; $i < 60; ++$i) {
+            $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable(\sprintf('2026-11-28 13:%02d', $i), new \DateTimeZone('UTC')));
+        }
+
+        $first = $this->page('/switchyard/headway/executions?all=1');
+        self::assertStringContainsString('60 executions', $first);
+        self::assertStringContainsString('1–50 of 60, newest first', $first);
+        self::assertStringContainsString('aria-current="page">1</a>', $first);
+        self::assertStringContainsString('href="/switchyard/headway/executions?all=1&amp;page=2"', $first, 'the next page keeps the filters');
+        self::assertSame(50, substr_count($first, 'href="/switchyard/headway/executions/'));
+
+        $second = $this->page('/switchyard/headway/executions?all=1&page=2');
+        self::assertStringContainsString('51–60 of 60, newest first', $second);
+        self::assertSame(10, substr_count($second, 'href="/switchyard/headway/executions/'));
+        self::assertStringContainsString('13:00', $second, 'the oldest come last');
+
+        self::assertStringContainsString('51–60 of 60', $this->page('/switchyard/headway/executions?all=1&page=9'), 'a page past the end shows the last one');
+    }
+
+    public function testTheJobsSayHowLongUntilTheirNextRun(): void
+    {
+        self::assertMatchesRegularExpression('/<small>in \d+ (s|min)<\/small>|<small>in \d+ h \d{2}<\/small>/', $this->page('/switchyard/headway/jobs'));
     }
 
     public function testAnOperatorCancelsAQueuedRunAndStopsFollowingAStartedOne(): void
@@ -195,10 +265,12 @@ final class DashboardTest extends WebTestCase
     public function testTheListsRefreshThemselves(): void
     {
         $jobs = $this->page('/switchyard/headway/jobs');
-        self::assertStringContainsString('data-live="10"', $jobs);
-        self::assertStringContainsString('data-live-region', $jobs);
-        self::assertStringContainsString('headway.js', $jobs);
-        self::assertStringContainsString('data-live-region', $this->page('/switchyard/headway/executions'));
+        self::assertStringContainsString('data-refresh="standard"', $jobs);
+        self::assertStringContainsString('data-refresh-region="stats"', $jobs);
+        self::assertStringContainsString('data-refresh-region="rows-', $jobs, 'each group refreshes its own rows');
+        $executions = $this->page('/switchyard/headway/executions');
+        self::assertStringContainsString('data-refresh="standard"', $executions);
+        self::assertStringContainsString('data-refresh-region="rows"', $executions);
     }
 
     public function testAFormWithoutItsTokenIsRefused(): void

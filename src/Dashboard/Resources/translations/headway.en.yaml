@@ -1,13 +1,13 @@
-live:
-    label: Live
-    ago: '%seconds% s ago'
-    pause: Pause
-    resume: Resume
+until:
+    due: due now
+    seconds: 'in %count% s'
+    minutes: 'in %count% min'
+    hours: 'in %hours% h %minutes%'
+    days: 'in %count% days'
 nav:
+    home: Home
     jobs: Jobs
-    today: Today
     executions: Executions
-    health: Health
 summary:
     runs: 'Runs 24 h'
     failed: 'Failed 24 h'
@@ -21,11 +21,6 @@ activity:
 search:
     jobs: Jobs
     placeholder: Filter by name, command or target
-source:
-    from_product: 'from %product%'
-    code: code
-    product: product
-    screens: screens
 trigger:
     schedule: schedule
     manual: manual
@@ -86,6 +81,9 @@ note:
     target_cancelled: '%value% was cancelled'
     cancelled_queued: 'cancelled by %value% before it ran'
     cancelled_following: 'cancelled by %value%: Headway stopped following it, the work it started may still be going'
+    worker_lost: 'worker %value% stopped during the job: its lock was taken back'
+    lock_expired: 'the job''s lock expired before the run ended'
+    lock_released: 'lock released by %value%'
     target_unknown: 'no installed product knows %value% any more'
 outcome:
     missed_group: '%count% runs missed, until %until%'
@@ -93,7 +91,7 @@ outcome:
 jobs:
     title: Jobs
     crumb: jobs
-    sub: '%count% jobs · %code% from the code · %product% from products · %screens% from the screens · %paused% paused'
+    sub: '%count% jobs · %code% in the code or the configuration · %product% maintenance · %screens% created in Headway · %paused% paused'
     schedule_target: Schedule a target
     figures:
         runs: Runs · 24h
@@ -102,7 +100,6 @@ jobs:
         next: Next run
     col:
         job: Job · attention first
-        source: Source
         schedule: Schedule
         next: Next run
         last: Last run
@@ -110,17 +107,27 @@ jobs:
     strip_label: 'the last %count% runs'
     never: never ran
     empty: 'No job yet: no Symfony schedule declares a task Headway reads, no product declares maintenance tasks, and no target was scheduled.'
-    foot: failing and missed first, then by next run
+    foot: 'in each group: failing and missed first, then by next run'
+    group:
+        screens: Created in Headway
+        code: Declared in the code or the configuration
+        product: The products' maintenance
+        application: The application
+        failed: a job of this group is failing
+        missed: a job of this group missed a run
 job:
+    lock:
+        held: 'A run holds the job''s lock since %since% on %worker% (until %until% at most): other runs wait or are skipped.'
+        release: Release the lock
     jitter: Jitter
     jitter_value: 'up to %seconds% s'
     environments: Environments
     every_environment: every one
     not_here: 'not in %environment%'
     from:
-        code: 'from the code · schedule %schedule%'
+        code: 'declared in the code · schedule %schedule%'
         product: 'a product''s maintenance task · %schedule%'
-        screens: 'created on a schedulable target · %schedule%'
+        screens: 'created in Headway · %schedule%'
     created_by: 'created by %who% on %when%'
     run_now: Run now
     pause: Pause
@@ -129,6 +136,8 @@ job:
     delete: Delete
     done:
         ran: 'The run was sent to the job transport.'
+        unlocked: 'Lock released: the next run starts normally, the one that held it is marked failed.'
+        not_locked: 'No lock was held.'
         paused: 'The job is paused: its scheduled runs are skipped until it is resumed.'
         resumed: 'The job runs on its schedule again.'
     paused_notice: 'Paused by %who% at %when%. Its scheduled runs are skipped; "Run now" still works.'
@@ -141,6 +150,7 @@ job:
     target: Target
     parameters: Parameters
     runs: Runs
+    command: Command
     id: Job id
     overlap: Overlap
     missed: Missed runs
@@ -159,7 +169,7 @@ job:
 executions:
     title: Executions
     crumb: executions
-    sub: '%count% shown · last %days% day(s)'
+    sub: '%count% executions · last %days% day(s)'
     filter:
         period: period
         status: status
@@ -174,7 +184,10 @@ executions:
     empty: No execution matches.
     foot_quiet: 'the successful runs of frequent jobs are hidden'
     foot_all: every execution
-    limit: 200 at most, newest first
+    range: '%from%–%to% of %total%, newest first'
+    pages: Pages
+    previous: Previous page
+    next_page: Next page
 execution:
     cancel: Cancel
     cancel_queued_confirm: 'Cancel this run? It waits in the queue and will not run.'
@@ -199,8 +212,8 @@ execution:
     copied: Copied
     no_output: No output was recorded.
 today:
-    title: Today
-    crumb: today
+    title: Days
+    crumb: days
     day:
         '-1': Yesterday
         '0': Today
@@ -215,12 +228,18 @@ today:
     timeline_sub: past runs as bars, next runs as marks
     legend:
         warning: missed · too long
+        band: 'frequent jobs: successful runs'
+        next: next runs
+        future: 'frequent jobs: next runs'
     empty: Nothing ran or runs this day.
     foot: 'jobs every 15 min or more often: their next runs as a dotted line; every 5 min or more often: their successful runs as a band, their failures still as bars'
 health:
-    title: Health
-    crumb: health
-    sub: '%count% checks · %warnings% warnings · %criticals% critical'
+    headline:
+        next: 'next launch %time%'
+        nothing_planned: nothing planned
+    fact:
+        jobs: jobs
+        paused: paused
     check:
         scheduler_worker: scheduler worker
         job_transport: job transport
@@ -281,3 +300,32 @@ job_new:
         timezone: This timezone does not exist.
         schedule: 'This schedule is neither a cron expression ("0 6 * * *") nor an interval ("2 minutes").'
         name: 'A name is lower-case letters, digits, "_", "." and "-".'
+home:
+    failing:
+        title: '{1}One failure.|{2}Two failures.|{3}Three failures.|{4}Four failures.|{5}Five failures.|]5,Inf[%count% failures.'
+        since: Since %time%.
+        see: See the failures
+    running:
+        title: Running.
+        since: 'has been running for %duration%.'
+        seconds: '%count% s'
+        minutes: '%count% min'
+        hours: '%hours% h %minutes%'
+        others: '{1}One more run going on.|]1,Inf[%count% more runs going on.'
+    calm:
+        title: All good.
+        text: No job is failing.
+        next: 'Next launch:'
+        at: 'at %time%, %until%.'
+        nothing_planned: No launch is planned.
+    empty:
+        title: Nothing planned.
+        text: No job is declared yet.
+    day: The day, hour by hour
+alert:
+    job_failed: A run of a job failed
+    job_missed: A run of a job did not start
+    job_too_long: A run of a job runs too long
+    attribute:
+        job: job
+    create: Create an alert…

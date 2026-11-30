@@ -6,16 +6,15 @@
 {% block crumbs %}<a href="{{ path('headway_jobs') }}">headway</a> <span class="slash">/</span> <span class="here">{{ 'jobs.crumb'|trans }}</span>{% endblock %}
 
 {% block body %}
-<div data-live="10">
 {% set sources = {code: 0, product: 0, screens: 0} %}
 {% set paused = 0 %}
 {% for row in rows %}{% set sources = sources|merge({(row.job.source.value): sources[row.job.source.value] + 1}) %}{% if row.paused %}{% set paused = paused + 1 %}{% endif %}{% endfor %}
 <div class="sy-head">
 <div><h1>{{ 'jobs.title'|trans }}</h1><div class="sub">{{ 'jobs.sub'|trans({'%count%': rows|length, '%code%': sources.code, '%product%': sources.product, '%screens%': sources.screens, '%paused%': paused}) }}</div></div>
-<div class="sy-actions"><span class="sy-live"><span class="sy-dot running pulse" data-live-dot></span><b>{{ 'live.label'|trans }}</b> · {{ 'live.ago'|trans({'%seconds%': '<span data-live-ago>0</span>'})|raw }}</span><button class="sy-btn sm" type="button" data-live-toggle data-pause="{{ 'live.pause'|trans }}" data-resume="{{ 'live.resume'|trans }}" aria-pressed="false">{{ 'live.pause'|trans }}</button>{% if can_admin %}<a class="sy-btn pri" href="{{ path('headway_job_new') }}">{{ sy_icon('play', 14) }}{{ 'jobs.schedule_target'|trans }}</a>{% endif %}</div>
+<div class="sy-actions">{{ sy_live() }}{% if can_admin %}<a class="sy-btn pri" href="{{ path('headway_job_new') }}">{{ sy_icon('play', 14) }}{{ 'jobs.schedule_target'|trans }}</a>{% endif %}</div>
 </div>
 
-<div class="sy-stats">
+<div class="sy-stats" data-refresh-region="stats">
 <div class="sy-stat"><div class="sy-th">{{ 'jobs.figures.runs'|trans }}</div><div class="v">{{ figures.runs|sy_number }}</div></div>
 <div class="sy-stat"><div class="sy-th">{{ 'jobs.figures.failed'|trans }}</div><div class="v{{ figures.failed > 0 ? ' bad' : '' }}">{{ figures.failed|sy_number }}</div></div>
 <div class="sy-stat"><div class="sy-th">{{ 'jobs.figures.missed'|trans }}</div><div class="v{{ figures.missed > 0 ? ' bad' : '' }}">{{ figures.missed|sy_number }}</div></div>
@@ -23,26 +22,36 @@
 <div class="sy-stat"><div class="sy-th">{{ 'jobs.figures.next'|trans }}</div><div class="v">{% if soonest %}{{ soonest.next|date('H:i') }} <small>{{ soonest.job.label }}</small>{% else %}—{% endif %}</div></div>
 </div>
 
-<section class="sy-panel" data-live-region>
-<div class="sy-table-wrap">
-<div class="sy-table" role="table" style="--cols: minmax(230px, 1.6fr) 140px minmax(190px, 1.2fr) 150px 150px 170px; --min: 1040px">
-<div class="sy-tr head" role="row"><span role="columnheader">{{ 'jobs.col.job'|trans }}</span><span role="columnheader">{{ 'jobs.col.source'|trans }}</span><span role="columnheader">{{ 'jobs.col.schedule'|trans }}</span><span role="columnheader">{{ 'jobs.col.next'|trans }}</span><span role="columnheader">{{ 'jobs.col.last'|trans }}</span><span role="columnheader">{{ 'jobs.col.strip'|trans({'%count%': constant('Headway\\Dashboard\\Board::STRIP')}) }}</span></div>
-{% for row in rows %}
+{# One panel per group. The <details> stays outside the live regions, so a group one opened stays open
+   when the page refreshes; only its title line and its rows are replaced. #}
+{% for group in groups %}
+{% set key = group.source ~ '-' ~ (group.product ? group.product.id : 'app') %}
+{% if loop.first or groups[loop.index0 - 1].source != group.source %}<h2 class="hw-group-title">{{ ('jobs.group.' ~ group.source)|trans }}</h2>{% endif %}
+<details class="sy-panel hw-group"{% if group.open %} open{% endif %}>
+<summary data-refresh-region="head-{{ key }}">
+{% if group.product %}{{ hw.mark(group.product) }}<strong>{{ group.product.name }}</strong>{% else %}<strong>{{ 'jobs.group.application'|trans }}</strong>{% endif %}
+<span class="hw-group-count">{{ group.rows|length }}</span>
+{% if group.attention == 2 %}<span class="sy-dot bad" title="{{ 'jobs.group.failed'|trans }}"></span>{% elseif group.attention == 1 %}<span class="sy-dot warning" title="{{ 'jobs.group.missed'|trans }}"></span>{% endif %}
+</summary>
+<div class="sy-table-wrap" data-refresh-region="rows-{{ key }}">
+<div class="sy-table" role="table" style="--cols: minmax(260px, 1.8fr) minmax(170px, 1fr) 160px 140px 170px; --min: 960px">
+<div class="sy-tr head" role="row"><span role="columnheader">{{ 'jobs.col.job'|trans }}</span><span role="columnheader">{{ 'jobs.col.schedule'|trans }}</span><span role="columnheader">{{ 'jobs.col.next'|trans }}</span><span role="columnheader">{{ 'jobs.col.last'|trans }}</span><span role="columnheader">{{ 'jobs.col.strip'|trans({'%count%': constant('Headway\\Dashboard\\Board::STRIP')}) }}</span></div>
+{% for row in group.rows %}
 {% set last = row.last %}
-<a class="sy-tr{{ row.attention == 2 ? ' bad' : (row.attention == 1 ? ' warn' : '') }}" role="row" href="{{ path('headway_job', {id: row.job.id}) }}" data-search-text="{{ row.job.id }} {{ row.job.label }}">
-<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.job'|trans }}</span><span class="strong hw-job{{ row.paused ? ' sy-mu' : '' }}">{% set product = headway_product_of(row.job.id) %}{% if product %}{{ hw.mark(product) }}{% endif %}{{ row.job.label }}</span><small>{{ row.job.id }}</small></span>
-<span role="cell"><span class="sy-cell-label">{{ 'jobs.col.source'|trans }}</span>{{ hw.source(row.job) }}</span>
+<a class="sy-tr{{ row.attention == 2 ? ' bad' : (row.attention == 1 ? ' warn' : '') }}" role="row" href="{{ path('headway_job', {id: row.job.id}) }}" data-search-text="{{ row.job.id }} {{ row.job.label }} {{ row.launches }}">
+<span role="cell" class="cell-stack wrap"><span class="sy-cell-label">{{ 'jobs.col.job'|trans }}</span><span class="strong hw-job{{ row.paused ? ' sy-mu' : '' }}">{% set product = headway_product_of(row.job.id) %}{% if product %}{{ hw.mark(product) }}{% endif %}{{ row.job.label }}</span>{% if row.launches != row.job.label %}<small>{{ row.launches }}</small>{% endif %}</span>
 <span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.schedule'|trans }}</span><span>{{ hw.words(row.words) }}</span>{% if row.words.expression %}<small>{{ row.words.expression }}</small>{% endif %}</span>
-<span role="cell"><span class="sy-cell-label">{{ 'jobs.col.next'|trans }}</span>{% if row.paused %}<span class="sy-badge off">{{ 'status.paused'|trans|upper }}</span>{% elseif row.next %}{{ row.next|date(row.next|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}{% else %}—{% endif %}</span>
+<span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.next'|trans }}</span>{% if row.paused %}<span class="sy-badge off">{{ 'status.paused'|trans|upper }}</span>{% elseif row.next %}<span>{{ row.next|date(row.next|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}</span><small>{{ hw.until(row.left) }}</small>{% else %}—{% endif %}</span>
 <span role="cell" class="cell-stack"><span class="sy-cell-label">{{ 'jobs.col.last'|trans }}</span>{% if last %}{{ hw.badge(last.status) }}<small>{{ hw.duration(last.durationMs) }}</small>{% else %}<span class="sy-mu">{{ 'jobs.never'|trans }}</span>{% endif %}</span>
 <span role="cell"><span class="sy-cell-label">{{ 'jobs.col.strip'|trans({'%count%': constant('Headway\\Dashboard\\Board::STRIP')}) }}</span>{{ hw.strip(row.strip) }}</span>
 </a>
-{% else %}
-<div class="sy-empty">{{ 'jobs.empty'|trans }}</div>
 {% endfor %}
 </div>
 </div>
-<div class="sy-foot"><span>{{ 'jobs.foot'|trans }}</span><span class="hw-legend">{{ hw.strip(['ok']) }} {{ 'status.succeeded'|trans }} {{ hw.strip(['bad']) }} {{ 'status.failed'|trans }} {{ hw.strip(['warning']) }} {{ 'status.missed'|trans }} {{ hw.strip(['info']) }} {{ 'status.skipped_overlap'|trans }}</span></div>
-</section>
-</div>
+</details>
+{% else %}
+<section class="sy-panel"><div class="sy-empty">{{ 'jobs.empty'|trans }}</div></section>
+{% endfor %}
+
+<div class="sy-foot"><span>{{ 'jobs.foot'|trans }}</span><span class="hw-strips">{{ hw.strip(['ok']) }} {{ 'status.succeeded'|trans }} {{ hw.strip(['bad']) }} {{ 'status.failed'|trans }} {{ hw.strip(['warning']) }} {{ 'status.missed'|trans }} {{ hw.strip(['info']) }} {{ 'status.skipped_overlap'|trans }}</span></div>
 {% endblock %}

@@ -8,6 +8,62 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+### Added
+- One run of a job at a time, through a lock kept in the database (`headway_lock`, created by `switchyard:setup`)
+  that names the execution and the worker holding it, as Fluxx does. A lock left by a worker that stopped mid-job
+  (a container restarted, a process killed) is taken back as soon as it is known: when the execution it protected
+  is over, when a newer worker started in its place (workers record themselves in `headway_worker`), or when it
+  expires. The run it protected is then marked failed with the reason, instead of every next run being skipped
+  as an overlap for up to an hour. `headway:detect` takes such locks back every minute, and an operator can release
+  a job's lock from its page. The Symfony lock factory (`headway.lock_factory`) still keeps one scheduler worker at
+  a time.
+- A run that follows a target (a Fluxx workflow) ends as soon as the target dispatches switchyard-contracts'
+  `TargetFinished`, instead of on the detector's next poll, about a minute later. The poll stays the safety net.
+- The suite's links (switchyard-contracts' experimental `Link`, drawn by switchyard-kit's yard plan): each job
+  declares that it schedules its target, whether it comes from `headway.schedule` (`config:…`), the screens
+  (`screen:…`) or a product's tasks (`task:<product>.…`, drawn as that product's maintenance). A job on one of the
+  application's commands has no target of its own: a `#[Link]` on the command starts from the jobs that run it.
+  Headway tells what went through from its executions, and a run recorded as a cause by another product
+  (`headway:execution:<id>`, a Signalbox call made by a command) counts for its job.
+
+- Signals for Flagman (with switchyard-contracts): a run that failed (`headway.job.failed`), did not start (`headway.job.missed`) or runs too long (`headway.job.too_long`), by job, whoever records it: the execution store is decorated when the contracts are there. A stopped scheduler already alerts through the suite's health.
+- A job's page shows "Create an alert…" when Flagman is installed and the user may create rules: the rule editor opens on the job's failures (switchyard-kit's `sy_alert_rule_url()`, needs switchyard-kit 1.4: raise the constraint at release).
+- A home page, the entry of Headway (`/switchyard/headway/`, first item of the menu and the product's home route). It says in one large sentence how Headway is doing, and holds links only, no actions:
+  - when something fails: the jobs whose last run failed (to the failed execution) and the critical checks, such as a scheduler worker gone silent (to the health page), each with its detail and time, and one button to the failures. A missed or too long run and a paused job stay on their screens;
+  - else, when a job runs: which one and for how long;
+  - else, the next launch.
+
+  No figures: they stay on the jobs and executions screens. It refreshes itself with the live indicator.
+
+### Changed
+
+- The Health page is gone, and so is its menu item: Headway's health is its block of the Switchyard suite's general page (`/switchyard#headway`, switchyard-kit's `ProductHealthDetailsProviderInterface`), where `/health` leads with a 301. The block shows the next launch in its head, the checks (failed and missed runs lead to the executions screen, paused jobs to the jobs), and how many jobs there are and how many are paused. The home page's critical checks lead to the block. `headway:health` stays.
+- The screens use switchyard-ui's building blocks instead of their own: `.sy-split`, `.sy-pad`, `.sy-ph .more`, `.sy-strip`, `.sy-bars` (durations), `.sy-inline-form`, `.sy-text-bad`, `.sy-tr .clamp` (an outcome keeps 2 lines in the lists), `.wrap` (a long job id no longer runs under the source chip). Needs switchyard-ui 1.4.
+- Schedule a target shows the parameters of the chosen target only (switchyard-ui `data-show-for`).
+- The timeline's legend names all its marks (frequent jobs' band and next runs, next runs, missed or too long, paused), and its lane names get more room, the whole name in a tooltip; on a phone the name column narrows.
+- The Today page leaves the menu. It is now **Days** (yesterday, today, tomorrow), reached from the home page ("The day, hour by hour →"); its URL stays `/today`.
+
+- The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.
+- Jobs: the source column is wide enough for a product's name, and the next run says how long is left ("in 4 min").
+- Executions: 50 a page with page links that keep the filters, the count of every matching execution in the subtitle and "1–50 of 640" in the footer, instead of the newest 200 only.
+
+- Typed columns, as in the rest of the Switchyard suite: every time is a date column (switchyard-kit's
+  `utc_datetime_immutable`, PostgreSQL `timestamp`, MySQL `datetime`, written and read in UTC) instead of a
+  `Y-m-d H:i:s` string, and `parameters` (executions and screen jobs) is a `json` column instead of text.
+- The tables are declared to switchyard-kit (`HeadwaySchema`, tag `switchyard.schema`): `bin/console switchyard:setup`
+  creates and updates them with the other products' tables. `headway:setup` stays and does the same for Headway alone.
+  Needs switchyard-kit's `feature/storage` (raise the constraint at release).
+
+### Upgrade notes
+
+- Run `bin/console switchyard:setup` (or `headway:setup`) once after the upgrade: it converts the existing rows
+  in place (upgrade step `0.7-typed-columns`, recorded in `switchyard_schema_version`). With `--dump-sql`, the
+  conversion is part of the SQL to put in a migration. Breaking for anyone who reads Headway's tables directly:
+  times are dates and `parameters` is JSON.
+- `ExecutionStoreInterface::search()` takes an `$offset` after `$limit`, and the interface gains `count()` (same criteria, no limit). An application with its own execution store adds both.
+
 ## [0.6.1] - 2026-11-29
 
 ### Fixed

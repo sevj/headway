@@ -14,6 +14,8 @@
 <div class="sub">{% if product %}{{ hw.product(product) }} {% endif %}{{ ('job.from.' ~ job.source.value)|trans({'%schedule%': job.schedule}) }}{% if target %} · {{ 'job.created_by'|trans({'%who%': target.createdBy, '%when%': target.createdAt ? target.createdAt|date('Y-m-d') : '—'}) }}{% endif %}</div>
 </div>
 <div class="sy-actions">
+{% set alert_url = sy_alert_rule_url('headway.job.failed', {job: job.id}) %}
+{% if alert_url %}<a class="sy-btn" href="{{ alert_url }}">{{ sy_icon('alert', 14) }}{{ 'alert.create'|trans }}</a>{% endif %}
 {% if can_operate %}
 {{ hw.post('headway_job_run', job.id, 'job.run_now'|trans, 'play') }}
 {% if paused %}{{ hw.post('headway_job_resume', job.id, 'job.resume'|trans, 'play-circle') }}{% else %}{{ hw.post('headway_job_pause', job.id, 'job.pause'|trans, 'pause') }}{% endif %}
@@ -27,16 +29,20 @@
 
 {% if app.request.query.get('done') %}<div class="sy-notice"><span class="sy-dot ok"></span><div>{{ ('job.done.' ~ app.request.query.get('done'))|trans }}</div></div>{% endif %}
 {% if paused %}<div class="sy-notice"><span class="sy-dot off"></span><div>{{ 'job.paused_notice'|trans({'%who%': paused.paused_by, '%when%': paused.paused_at|date('Y-m-d H:i')}) }}</div></div>{% endif %}
+{% if lock %}<div class="sy-notice"><span class="sy-dot running"></span><div>{{ 'job.lock.held'|trans({'%since%': lock.acquiredAt|date('H:i'), '%worker%': lock.worker|split(':')|slice(0, 2)|join(':'), '%until%': lock.expiresAt|date('H:i')}) }} <a href="{{ path('headway_execution', {id: lock.executionId}) }}">{{ 'job.see_execution'|trans }} →</a></div>{% if can_operate %}{{ hw.post('headway_job_unlock', job.id, 'job.lock.release'|trans, 'key') }}{% endif %}</div>{% endif %}
+{{ sy_links('headway:job:' ~ job.id) }}
+
 {% if failedInARow >= 2 %}<div class="sy-notice bad"><span class="sy-dot bad"></span><div><b>{{ 'job.failed_in_a_row'|trans({'%count%': failedInARow}) }}</b> {{ last.errorMessage|default('')|sy_truncate(160) }} <a href="{{ path('headway_execution', {id: last.id}) }}">{{ 'job.see_execution'|trans }} →</a></div></div>{% endif %}
 
-<div class="hw-cols">
+<div class="sy-split even">
 <section class="sy-panel">
 <div class="sy-ph"><h2>{{ 'job.definition'|trans }} {% if job.source.value == 'code' %}<small>{{ 'job.read_only'|trans }}</small>{% endif %}</h2></div>
-<div class="sy-kv" style="padding: 16px 20px">
+<div class="sy-kv sy-pad">
 <span>{{ 'job.schedule'|trans }}</span><span>{{ hw.words(words) }}{% if words.expression %} <span class="sy-mu">· {{ words.expression }}</span>{% endif %}</span>
 {% if product %}<span>{{ 'job.product'|trans }}</span><span>{{ hw.product(product) }}</span>{% endif %}
-{% if target %}<span>{{ 'job.target'|trans }}</span><span>{{ targetLabel }} <span class="sy-mu">· {{ target.targetId }}</span></span>
-<span>{{ 'job.parameters'|trans }}</span><span>{% for name, value in target.parameters %}{{ name }} = {{ value }}{{ not loop.last ? ' · ' : '' }}{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endfor %}</span>
+{% if job.targetId %}<span>{{ 'job.target'|trans }}</span><span>{{ targetLabel }} <span class="sy-mu">· {{ job.targetId }}</span></span>
+<span>{{ 'job.parameters'|trans }}</span><span>{% if job.parameters %}<code>{{ parameters }}</code>{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endif %}</span>
+{% elseif job.command %}<span>{{ 'job.command'|trans }}</span><span><code>{{ job.command }}</code></span>
 {% else %}<span>{{ 'job.runs'|trans }}</span><span>{{ job.label }}</span>{% endif %}
 <span>{{ 'job.id'|trans }}</span><span>{{ job.id }}</span>
 <span>{{ 'job.overlap'|trans }}</span><span>{{ ('policy.overlap.' ~ policies.overlap.value)|trans }}</span>
@@ -49,13 +55,13 @@
 </section>
 <section class="sy-panel">
 <div class="sy-ph"><h2>{{ 'job.next'|trans({'%count%': next|length}) }} <small>{{ 'now'|date('T') }}</small></h2></div>
-<div class="sy-kv hw-next" style="padding: 14px 20px">{% for run in next %}<span>{{ loop.index }}</span><span>{{ run|date('Y-m-d H:i') }}</span>{% else %}<span></span><span class="sy-mu">{{ 'job.no_next'|trans }}</span>{% endfor %}</div>
+<div class="sy-kv sy-pad" style="--kv-label: 28px">{% for run in next %}<span>{{ loop.index }}</span><span>{{ run|date('Y-m-d H:i') }}</span>{% else %}<span></span><span class="sy-mu">{{ 'job.no_next'|trans }}</span>{% endfor %}</div>
 </section>
 </div>
 
 <section class="sy-panel">
-<div class="sy-ph"><h2>{{ 'job.history'|trans }} <small>{{ 'job.history_sub'|trans({'%count%': history|length}) }}</small></h2><a class="sy-m" style="font-size: 12px" href="{{ path('headway_executions', {job: job.id, all: 1, days: 30}) }}">{{ 'job.every_execution'|trans }} →</a></div>
-{% if durations %}<div class="hw-durations" role="img" aria-label="{{ 'job.durations'|trans }}">{% for bar in durations %}<i class="{{ bar.tone }}" style="height: {{ bar.height }}%"></i>{% endfor %}</div>{% endif %}
+<div class="sy-ph"><h2>{{ 'job.history'|trans }} <small>{{ 'job.history_sub'|trans({'%count%': history|length}) }}</small></h2><a class="more" href="{{ path('headway_executions', {job: job.id, all: 1, days: 30}) }}">{{ 'job.every_execution'|trans }} →</a></div>
+{% if durations %}<div class="sy-bars sy-pad" style="--max: 100; --h: 56px" role="img" aria-label="{{ 'job.durations'|trans }}">{% for bar in durations %}<span class="{{ bar.tone }}" style="--v: {{ bar.height }}"></span>{% endfor %}</div>{% endif %}
 <div class="sy-table-wrap">
 <div class="sy-table" role="table" style="--cols: 170px 140px 100px minmax(320px, 1fr) 190px; --min: 900px">
 <div class="sy-tr head" role="row"><span role="columnheader">{{ 'col.scheduled'|trans }}</span><span role="columnheader">{{ 'col.status'|trans }}</span><span role="columnheader" class="r">{{ 'col.duration'|trans }}</span><span role="columnheader">{{ 'col.outcome'|trans }}</span><span role="columnheader">{{ 'col.trigger'|trans }}</span></div>
@@ -64,7 +70,7 @@
 <span role="cell"><span class="sy-cell-label">{{ 'col.scheduled'|trans }}</span>{{ execution.scheduledAt|date('Y-m-d H:i') }}</span>
 <span role="cell"><span class="sy-cell-label">{{ 'col.status'|trans }}</span>{{ hw.badge(execution.status) }}</span>
 <span role="cell" class="r"><span class="sy-cell-label">{{ 'col.duration'|trans }}</span>{{ hw.duration(execution.durationMs) }}</span>
-<span role="cell"><span class="sy-cell-label">{{ 'col.outcome'|trans }}</span><span style="white-space: normal">{% include '@Headway/_outcome.html.twig' %}</span></span>
+<span role="cell"><span class="sy-cell-label">{{ 'col.outcome'|trans }}</span><span class="clamp">{% include '@Headway/_outcome.html.twig' %}</span></span>
 <span role="cell"><span class="sy-cell-label">{{ 'col.trigger'|trans }}</span>{{ hw.trigger(execution) }}</span>
 </a>
 {% else %}

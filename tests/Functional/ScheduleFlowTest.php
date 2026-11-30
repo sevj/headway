@@ -101,7 +101,7 @@ final class ScheduleFlowTest extends KernelTestCase
         self::assertSame([], $this->scheduled($scheduler), 'nothing is sent to the job transport');
         $detect = $this->storage()->lastOf('command:headway:detect');
         self::assertSame(ExecutionStatus::Succeeded, $detect?->status);
-        self::assertSame('0 missed, 0 too long, 0 followed to their end.', $detect->output);
+        self::assertSame('0 missed, 0 too long, 0 followed to their end, 0 locks taken back.', $detect->output);
     }
 
     public function testAFailingCommandKeepsItsOutputAndExitCode(): void

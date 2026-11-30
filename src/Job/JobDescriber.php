@@ -20,6 +20,15 @@ use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 final readonly class JobDescriber
 {
     /**
+     * Headway's own tasks, named like the products' ones ("Prune old runs") instead of by their command.
+     * Their job id stays "command:…", so their history does not move.
+     */
+    private const array OWN_TASKS = [
+        'headway:detect' => 'Follow the runs',
+        'headway:prune' => 'Prune the history',
+    ];
+
+    /**
      * @param array<string, string> $aliases job ids the application pins, keyed by the id Headway would give
      */
     public function __construct(
@@ -34,7 +43,18 @@ final readonly class JobDescriber
         $source = $schedule === $this->productSchedule ? JobSource::Product : JobSource::Code;
 
         if ($provider instanceof NamedMessageProvider) {
-            return new Job($provider->getId(), $schedule, $provider->source, $provider->label, $message->getTrigger());
+            $named = $provider->message;
+
+            return new Job(
+                $provider->getId(),
+                $schedule,
+                $provider->source,
+                $provider->label,
+                $message->getTrigger(),
+                command: $named instanceof RunCommandMessage ? $named->input : null,
+                targetId: $named instanceof StartTarget ? $named->targetId : null,
+                parameters: $named instanceof StartTarget ? $named->parameters : [],
+            );
         }
 
         if (!$provider instanceof StaticMessageProvider) {
@@ -59,13 +79,13 @@ final readonly class JobDescriber
         }
 
         [$id, $label] = match (true) {
-            $first instanceof RunCommandMessage => ['command:'.$first->input, $first->input],
+            $first instanceof RunCommandMessage => ['command:'.$first->input, self::OWN_TASKS[$first->input] ?? $first->input],
             $first instanceof ServiceCallMessage => ['service:'.$first->getServiceId().'::'.$first->getMethod(), $first->getServiceId().'::'.$first->getMethod()],
             default => ['message:'.get_debug_type($first).':'.$provider->getId(), get_debug_type($first)],
         };
 
         $inline = JobSource::Product === $source && $first instanceof RunCommandMessage && str_starts_with($first->input, 'headway:');
 
-        return new Job($this->aliases[$id] ?? $id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline);
+        return new Job($this->aliases[$id] ?? $id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline, $first instanceof RunCommandMessage ? $first->input : null);
     }
 }

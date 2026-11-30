@@ -21,8 +21,13 @@ use Headway\Dashboard\AccessVoter;
 use Headway\Dashboard\Board;
 use Headway\Dashboard\DashboardController;
 use Headway\Dashboard\HeadwayReferenceResolver;
+use Headway\Dashboard\Home\HomeStatus;
+use Headway\Dashboard\JobGroups;
 use Headway\Dashboard\Suite\HeadwayActivity;
+use Headway\Dashboard\Suite\HeadwayAlertTypes;
 use Headway\Dashboard\Suite\HeadwayHealth;
+use Headway\Dashboard\Suite\HeadwayHealthDetails;
+use Headway\Dashboard\Suite\HeadwayLinks;
 use Headway\Dashboard\Suite\HeadwayNavigation;
 use Headway\Dashboard\Suite\HeadwayProduct;
 use Headway\Dashboard\Suite\HeadwaySearch;
@@ -31,8 +36,13 @@ use Headway\Dashboard\SuiteLinks;
 use Headway\Dashboard\SuiteLinksExtension;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
+use Headway\Execution\Doctrine\HeadwaySchema;
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLocks;
+use Headway\Execution\JobLockStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
+use Headway\Execution\SignallingExecutionStore;
+use Headway\Execution\TargetFinishedListener;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Health\HealthChecks;
 use Headway\Job\HostCommandTargets;
@@ -48,16 +58,22 @@ use Headway\Runtime\ExecutionInProgress;
 use Headway\Runtime\MessageRunner;
 use Headway\Runtime\RunJob;
 use Headway\Runtime\RunJobHandler;
+use Headway\Runtime\WorkerRegistration;
 use Headway\Schedule\DecorateSchedulesPass;
 use Headway\Schedule\HeadwaySchedule;
 use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
 use Headway\Schedule\SchedulableCommandsPass;
 use Switchyard\Contracts\Correlation\CurrentCauseProviderInterface;
+use Switchyard\Contracts\Link\LinkProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
+use Switchyard\Contracts\Schedule\TargetFinished;
+use Switchyard\Contracts\Signal\AlertTypeProviderInterface;
 use Switchyard\Kit\Health\HealthCheckProviderInterface;
+use Switchyard\Kit\Health\ProductHealthDetailsProviderInterface;
+use Switchyard\Kit\Link\LinkCauseResolverInterface;
 use Switchyard\Kit\Product\ProductInterface;
 use Switchyard\Ui\Form\FormGuard;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
@@ -66,6 +82,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
+use Symfony\Component\Messenger\Event\WorkerStartedEvent;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
@@ -89,6 +106,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *     job_ids: array<string, string>,
  *     jobs: array<string, PolicyConfig>,
  *     product_tasks: array<string, array{enabled: ?bool, schedule: ?string}>,
+ *     schedule: array<string, array{target: string, schedule: string, parameters: array<string, string|int|bool|null>, timezone: ?string, overlap: ?string, missed: ?string, max_duration: ?int, jitter: ?int, environments: list<string>}>,
  * }
  */
 final class HeadwayBundle extends AbstractBundle
@@ -190,6 +208,33 @@ final class HeadwayBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('schedule')
+                    ->info('Schedulable targets the application schedules in its configuration, keyed by job name: a Fluxx workflow, a command ("fluxx.workflow.wholesale_stock_sync"; see headway:targets). Read-only in the screens; the job id is "config:<name>".')
+                    ->useAttributeAsKey('name')
+                    ->validate()
+                        ->ifTrue(static fn (array $jobs): bool => [] !== array_filter(array_keys($jobs), static fn (int|string $name): bool => 1 !== preg_match('/^[a-z0-9][a-z0-9_.-]{0,99}$/', (string) $name)))
+                        ->thenInvalid('A job name is lower-case letters, digits, "_", "." and "-": %s')
+                    ->end()
+                    ->arrayPrototype()
+                        ->children()
+                            ->scalarNode('target')->isRequired()->cannotBeEmpty()->end()
+                            ->scalarNode('schedule')->info('A cron expression or an interval ("10 minutes").')->isRequired()->cannotBeEmpty()->end()
+                            ->arrayNode('parameters')
+                                ->useAttributeAsKey('name')
+                                ->scalarPrototype()->end()
+                            ->end()
+                            ->scalarNode('timezone')->defaultNull()->end()
+                            ->enumNode('overlap')->values($overlaps)->defaultNull()->end()
+                            ->enumNode('missed')->values($missed)->defaultNull()->end()
+                            ->integerNode('max_duration')->defaultNull()->min(1)->end()
+                            ->integerNode('jitter')->defaultNull()->min(0)->end()
+                            ->arrayNode('environments')
+                                ->info('The kernel environments the job runs in; empty for every one.')
+                                ->scalarPrototype()->end()
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
                 ->arrayNode('jobs')
                     ->info('Policies of single jobs, keyed by job id (see headway:list).')
                     ->useAttributeAsKey('id')
@@ -232,6 +277,17 @@ final class HeadwayBundle extends AbstractBundle
             $services->alias('headway.lock_factory', $config['lock_factory']);
         }
 
+        // A job the configuration schedules carries its policies with it; they join the per-job policies.
+        $configJobs = [];
+        foreach ($config['schedule'] as $name => $job) {
+            $configJobs[$name] = ['target' => $job['target'], 'schedule' => $job['schedule'], 'parameters' => $job['parameters'], 'timezone' => $job['timezone']];
+            $config['jobs'][HeadwaySchedule::CONFIG_PREFIX.$name] = array_merge(
+                $config['jobs'][HeadwaySchedule::CONFIG_PREFIX.$name] ?? [],
+                array_filter(array_intersect_key($job, array_flip(['overlap', 'missed', 'max_duration', 'jitter', 'environments'])), static fn (mixed $value): bool => null !== $value && [] !== $value),
+            );
+        }
+        $container->parameters()->set('headway.config_targets', array_map(static fn (array $job): string => $job['target'], $configJobs));
+
         $services->set(JobDescriber::class)->args([self::PRODUCT_SCHEDULE, $config['job_ids']]);
         $services->set(PolicyResolver::class)->args([
             inline_service(Policies::class)->args([
@@ -244,14 +300,33 @@ final class HeadwayBundle extends AbstractBundle
             service(DoctrineStorage::class),
         ]);
 
+        $services->set(HeadwaySchema::class)
+            ->args([
+                service(str_contains($connection, '.') ? $connection : 'doctrine.dbal.'.$connection.'_connection'),
+                $config['table_prefix'],
+            ])
+            ->tag('switchyard.schema');
         $services->set(DoctrineStorage::class)->args([
             service(str_contains($connection, '.') ? $connection : 'doctrine.dbal.'.$connection.'_connection'),
             service('clock'),
             $config['table_prefix'],
+            service(HeadwaySchema::class),
         ]);
         $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
         $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
         $services->alias(TargetJobStoreInterface::class, DoctrineStorage::class);
+        $services->alias(JobLockStoreInterface::class, DoctrineStorage::class);
+        // One run of a job at a time, through a lock that names its execution and its worker, taken back when that worker is gone.
+        $services->set(JobLocks::class)->args([service(JobLockStoreInterface::class), service(ExecutionStoreInterface::class), service('clock')]);
+        $services->set(WorkerRegistration::class)->args([service(JobLockStoreInterface::class)])
+            ->tag('kernel.event_listener', ['event' => WorkerStartedEvent::class]);
+        if (interface_exists(AlertTypeProviderInterface::class)) {
+            // Failed, missed and too long runs as signals for Flagman, whoever records them.
+            $services->set(SignallingExecutionStore::class)
+                ->decorate(ExecutionStoreInterface::class)
+                ->args([service('.inner'), service('event_dispatcher'), service(JobCatalog::class)]);
+            $services->set(HeadwayAlertTypes::class)->args([service(JobCatalog::class)])->tag('switchyard.alert_type_provider');
+        }
 
         $services->set(JobCatalog::class)->args([null, [], service(JobDescriber::class)]);
 
@@ -270,6 +345,7 @@ final class HeadwayBundle extends AbstractBundle
                 tagged_iterator('switchyard.recurring_task_provider'),
                 array_map(static fn (array $task): array => array_filter($task, static fn (mixed $value): bool => null !== $value), $config['product_tasks']),
                 service(TargetJobStoreInterface::class),
+                $configJobs,
             ])
             ->tag('scheduler.schedule_provider', ['name' => self::PRODUCT_SCHEDULE]);
 
@@ -291,6 +367,7 @@ final class HeadwayBundle extends AbstractBundle
                 param('headway.transport'),
             ])
             ->arg('$inProgress', service(ExecutionInProgress::class))
+            ->arg('$jobLocks', service(JobLocks::class))
             ->tag('messenger.message_handler', ['handles' => RunJob::class]);
         $services->set(ExecutionInProgress::class)->tag('kernel.reset', ['method' => 'reset']);
         if (interface_exists(CurrentCauseProviderInterface::class)) {
@@ -303,7 +380,12 @@ final class HeadwayBundle extends AbstractBundle
             service('clock'),
             $config['missed_run_grace'],
             service(TargetRegistry::class),
+            service(JobLocks::class),
         ]);
+        if (class_exists(TargetFinished::class)) {
+            $services->set(TargetFinishedListener::class)->args([service(Detector::class)])
+                ->tag('kernel.event_listener', ['event' => TargetFinished::class]);
+        }
         $services->set(HealthChecks::class)->args([
             service(JobCatalog::class),
             service(ExecutionStoreInterface::class),
@@ -347,6 +429,14 @@ final class HeadwayBundle extends AbstractBundle
             service(TargetJobStoreInterface::class),
             service(TargetRegistry::class),
         ]);
+        $services->set(HomeStatus::class)->args([
+            service(Board::class),
+            service(JobCatalog::class),
+            service(ExecutionStoreInterface::class),
+            service(HealthChecks::class),
+            service('translator'),
+            service('router'),
+        ]);
         $services->set(DashboardController::class)
             ->public()
             ->args([
@@ -361,18 +451,37 @@ final class HeadwayBundle extends AbstractBundle
                 service(JobStateStoreInterface::class),
                 service(TargetJobStoreInterface::class),
                 service(TargetRegistry::class),
-                service(HealthChecks::class),
+                service(HomeStatus::class),
+                service(JobGroups::class),
                 '%kernel.environment%',
+                service(JobLocks::class),
             ])
             ->tag('controller.service_arguments');
+        $services->set(JobGroups::class)->args([service(SuiteLinks::class)]);
         $services->set(HeadwayProduct::class)->tag('switchyard.product');
         $services->set(SuiteLinks::class)->args([
             tagged_iterator('switchyard.product'),
             tagged_iterator('switchyard.reference_resolver'),
             service(TargetJobStoreInterface::class),
             service('router'),
+            param('headway.config_targets'),
         ]);
         $services->set(SuiteLinksExtension::class)->args([service(SuiteLinks::class)])->tag('twig.extension');
+        if (interface_exists(LinkProviderInterface::class) && interface_exists(LinkCauseResolverInterface::class)) {
+            $services->set(HeadwayLinks::class)
+                ->args([
+                    service(JobCatalog::class),
+                    service(TargetJobStoreInterface::class),
+                    service(HostCommandTargets::class),
+                    service(ExecutionStoreInterface::class),
+                    param('headway.config_targets'),
+                    service('logger')->nullOnInvalid(),
+                ])
+                ->tag('switchyard.link_provider')
+                ->tag('switchyard.link_activity_provider')
+                ->tag('switchyard.link_origin_provider')
+                ->tag('switchyard.link_cause_resolver');
+        }
         $services->set(HeadwayReferenceResolver::class)
             ->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('router')])
             ->tag('switchyard.reference_resolver');
@@ -382,7 +491,11 @@ final class HeadwayBundle extends AbstractBundle
             $services->set(HeadwayActivity::class)->args([service(Board::class), service(JobCatalog::class), service('translator'), service('router')])->tag('switchyard.activity');
             $services->set(HeadwaySearch::class)->args([service(Board::class), service(Access::class), service('translator'), service('router')])->tag('switchyard.search');
         }
-        $services->set(HeadwayNavigation::class)->args([service(Board::class), service(HealthChecks::class)])->tag('switchyard.navigation');
+        // Headway's block of the suite's general page, where its health page went.
+        if (interface_exists(ProductHealthDetailsProviderInterface::class)) {
+            $services->set(HeadwayHealthDetails::class)->args([service(Board::class), service('translator')])->tag('switchyard.health_details');
+        }
+        $services->set(HeadwayNavigation::class)->args([service(Board::class)])->tag('switchyard.navigation');
 
         if (true === $builder->getParameter(self::SECURITY)) {
             $services->set(AccessVoter::class)->args([service('security.access.decision_manager')])->tag('security.voter');

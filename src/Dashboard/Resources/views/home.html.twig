@@ -1,0 +1,51 @@
+{% extends '@Headway/layout.html.twig' %}
+{% trans_default_domain 'headway' %}
+{% import '@Headway/_macros.html.twig' as hw %}
+
+{# Headway's entry point: one sentence on how Headway is doing. It only links: every action is on the page of
+   the job or of the execution. #}
+{% block title %}{{ 'nav.home'|trans }}{% endblock %}
+{% block crumbs %}<span class="here">headway</span>{% endblock %}
+
+{% macro time(at) %}{{ at|date(at|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}{% endmacro %}
+
+{% macro for(seconds) %}{% apply spaceless %}
+{% if seconds < 60 %}{{ 'home.running.seconds'|trans({'%count%': seconds}, 'headway') }}
+{% elseif seconds < 3600 %}{{ 'home.running.minutes'|trans({'%count%': seconds // 60}, 'headway') }}
+{% else %}{{ 'home.running.hours'|trans({'%hours%': seconds // 3600, '%minutes%': '%02d'|format((seconds % 3600) // 60)}, 'headway') }}{% endif %}
+{% endapply %}{% endmacro %}
+
+{% block body %}
+{% import _self as home %}
+<div class="hw-hello-live">{{ sy_live() }}</div>
+
+<div data-refresh-region="home" class="hw-hello {{ status.state }}">
+{{ sy_mark('headway', 56) }}
+
+{% if status.state == 'failing' %}
+<h1>{{ 'home.failing.title'|trans({'%count%': status.problems|length}) }}</h1>
+<p class="hw-hello-text">{{ 'home.failing.since'|trans({'%time%': home.time(status.failingSince)}) }}</p>
+<ul class="hw-hello-list">
+{% for problem in status.problems %}
+<li><a href="{{ problem.url }}"><strong>{{ problem.label }}</strong>{% if problem.detail %}<span class="what">{{ problem.detail }}</span>{% endif %}<span class="at">{{ home.time(problem.at) }}</span></a></li>
+{% endfor %}
+</ul>
+<p><a class="sy-btn pri" href="{{ status.screen }}">{{ 'home.failing.see'|trans }} →</a></p>
+
+{% elseif status.state == 'running' %}
+<h1>{{ 'home.running.title'|trans }}</h1>
+<p class="hw-hello-text"><a href="{{ path('headway_execution', {id: status.run.id}) }}">{{ status.runLabel }}</a> {{ 'home.running.since'|trans({'%duration%': home.for(status.runSeconds)}) }}
+{% if status.runningCount > 1 %}<a href="{{ path('headway_executions', {status: 'running'}) }}">{{ 'home.running.others'|trans({'%count%': status.runningCount - 1}) }}</a>{% endif %}</p>
+
+{% elseif status.state == 'empty' %}
+<h1>{{ 'home.empty.title'|trans }}</h1>
+<p class="hw-hello-text">{{ 'home.empty.text'|trans }}</p>
+
+{% else %}
+<h1>{{ 'home.calm.title'|trans }}</h1>
+<p class="hw-hello-text">{{ 'home.calm.text'|trans }}
+{% if status.nextJob %}{{ 'home.calm.next'|trans }} <a href="{{ path('headway_job', {id: status.nextJob.id}) }}">{{ status.nextJob.label }}</a> {{ 'home.calm.at'|trans({'%time%': home.time(status.nextAt), '%until%': hw.until(status.nextLeft)}) }}{% else %}{{ 'home.calm.nothing_planned'|trans }}{% endif %}</p>
+{% endif %}
+{% if status.state != 'empty' %}<p class="hw-hello-more"><a href="{{ path('headway_today') }}">{{ 'home.day'|trans }} →</a></p>{% endif %}
+</div>
+{% endblock %}

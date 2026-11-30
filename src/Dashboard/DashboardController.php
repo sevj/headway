@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard;
 
+use Headway\Dashboard\Home\HomeStatus;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLocks;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Execution\Trigger;
-use Headway\Health\HealthChecks;
 use Headway\Job\JobCatalog;
 use Headway\Job\MissedRunPolicy;
 use Headway\Job\OverlapPolicy;
@@ -46,15 +47,19 @@ final readonly class DashboardController
         private JobStateStoreInterface $states,
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
-        private HealthChecks $health,
+        private HomeStatus $home,
+        private JobGroups $groups,
         private string $environment = 'prod',
+        private ?JobLocks $locks = null,
     ) {
     }
 
     #[Route('', name: 'headway_home', methods: ['GET'])]
-    public function home(): RedirectResponse
+    public function home(): Response
     {
-        return new RedirectResponse($this->urls->generate('headway_jobs'));
+        $this->access->require(Access::VIEW);
+
+        return $this->render('home.html.twig', ['status' => $this->home->current()]);
     }
 
     #[Route('/jobs', name: 'headway_jobs', methods: ['GET'])]
@@ -62,7 +67,9 @@ final readonly class DashboardController
     {
         $this->access->require(Access::VIEW);
 
-        return $this->render('jobs.html.twig', ['rows' => $this->board->jobs(), 'figures' => $this->board->figures(), 'can_admin' => $this->access->can(Access::ADMIN)]);
+        $rows = $this->board->jobs();
+
+        return $this->render('jobs.html.twig', ['rows' => $rows, 'groups' => $this->groups->of($rows), 'figures' => $this->board->figures(), 'can_admin' => $this->access->can(Access::ADMIN)]);
     }
 
     #[Route('/jobs/new', name: 'headway_job_new', methods: ['GET'])]
@@ -131,7 +138,7 @@ final readonly class DashboardController
         $this->access->require(Access::VIEW);
         $job = $this->board->job($id) ?? throw new NotFoundHttpException(\sprintf('No job "%s".', $id));
 
-        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment]);
+        return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment, 'lock' => $this->locks?->held($id)]);
     }
 
     #[Route('/jobs/{id}/run', name: 'headway_job_run', requirements: ['id' => '.+'], methods: ['POST'])]
@@ -161,6 +168,14 @@ final readonly class DashboardController
         return $this->back($id, 'resumed');
     }
 
+    #[Route('/jobs/{id}/unlock', name: 'headway_job_unlock', requirements: ['id' => '.+'], methods: ['POST'])]
+    public function unlock(Request $request, string $id): RedirectResponse
+    {
+        $this->operable($request, 'headway_job_unlock', $id);
+
+        return $this->back($id, true === $this->locks?->releaseByOperator($id, $this->access->operator()) ? 'unlocked' : 'not_locked');
+    }
+
     #[Route('/jobs/{id}/delete', name: 'headway_job_delete', requirements: ['id' => '.+'], methods: ['POST'])]
     public function delete(Request $request, string $id): RedirectResponse
     {
@@ -182,8 +197,12 @@ final readonly class DashboardController
         $all = $request->query->getBoolean('all');
         $days = max(1, min(30, $request->query->getInt('days', 1)));
 
+        $page = $this->board->executionPage($status, $job, !$all, $days, $request->query->getInt('page', 1));
+
         return $this->render('executions.html.twig', [
-            'executions' => $this->board->executions($status, $job, !$all, $days),
+            'executions' => $page['items'],
+            'page' => $page,
+            'query' => array_filter(['days' => $days > 1 ? $days : null, 'status' => $status?->value, 'job' => $job, 'all' => $all ? 1 : null], static fn ($value): bool => null !== $value),
             'status' => $status,
             'job' => $job,
             'all' => $all,
@@ -222,12 +241,13 @@ final readonly class DashboardController
         return $this->render('today.html.twig', $this->board->day($offset) + ['offset' => $offset]);
     }
 
+    /**
+     * The health page moved to Headway's block of the suite's general page.
+     */
     #[Route('/health', name: 'headway_health', methods: ['GET'])]
-    public function health(): Response
+    public function health(): RedirectResponse
     {
-        $this->access->require(Access::VIEW);
-
-        return $this->render('health.html.twig', ['checks' => $this->health->all()]);
+        return new RedirectResponse(SuiteHealth::url($this->urls), 301);
     }
 
     private function operable(Request $request, string $action, string $id): \Headway\Job\Job

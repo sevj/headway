@@ -62,13 +62,20 @@ interface ExecutionStoreInterface
 
     /**
      * The newest executions scheduled since $since, optionally of one status or one job, leaving out the
-     * successful runs of the jobs listed in $quietJobs.
+     * successful runs of the jobs listed in $quietJobs. $offset skips the newest ones (a later page).
      *
      * @param list<string> $quietJobs
      *
      * @return list<Execution>
      */
-    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50): array;
+    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50, int $offset = 0): array;
+
+    /**
+     * How many executions search() finds with the same criteria, without a limit.
+     *
+     * @param list<string> $quietJobs
+     */
+    public function count(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = []): int;
 
     /**
      * Queued executions that no worker started since $before.

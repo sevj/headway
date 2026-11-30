@@ -21,7 +21,7 @@ use Psr\Clock\ClockInterface;
  *
  * @internal
  *
- * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, last: ?Execution, strip: list<string>, paused: bool, attention: int}
+ * @phpstan-type JobRow array{job: Job, launches: string, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, left: ?int, last: ?Execution, strip: list<string>, paused: bool, pausedBy: ?array{paused_at: \DateTimeImmutable, paused_by: string}, attention: int, finished: ?Execution, failedInARow: int}
  * @phpstan-type Lane array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, frequent: bool, runs: list<array{at: float, width: float, tone: string, title: string}>, marks: list<float>, band: ?array{from: float, width: float, tone: string}, future: ?array{from: float, width: float}, paused: bool, attention: bool}
  */
 final readonly class Board
@@ -29,6 +29,8 @@ final readonly class Board
     public const int STRIP = 20;
     public const int FREQUENT = 300;
     public const int DENSE = 900;
+    /** Executions on a page of the executions screen. */
+    public const int PAGE = 50;
 
     public function __construct(
         private JobCatalog $catalog,
@@ -69,14 +71,29 @@ final readonly class Board
                 ExecutionStatus::Missed, ExecutionStatus::TooLong => 1,
                 default => 0,
             };
+            $failedInARow = 0;
+            foreach ($history as $execution) {
+                if (!$execution->status->isFinished() && ExecutionStatus::TooLong !== $execution->status) {
+                    continue;
+                }
+                if (ExecutionStatus::Failed !== $execution->status) {
+                    break;
+                }
+                ++$failedInARow;
+            }
             $rows[] = [
                 'job' => $job,
+                'launches' => $this->launches($job),
                 'words' => ScheduleWords::of($job->trigger),
-                'next' => $job->nextRuns($now, 1)[0] ?? null,
+                'next' => $next = $job->nextRuns($now, 1)[0] ?? null,
+                'left' => null === $next ? null : $next->getTimestamp() - $now->getTimestamp(),
                 'last' => $last,
                 'strip' => array_reverse(array_map(static fn (Execution $execution): string => $execution->status->tone(), $history)),
                 'paused' => isset($paused[$job->id]),
+                'pausedBy' => $paused[$job->id] ?? null,
                 'attention' => $attention,
+                'finished' => $finished,
+                'failedInARow' => $failedInARow,
             ];
         }
 
@@ -100,7 +117,45 @@ final readonly class Board
     }
 
     /**
-     * @return array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, policies: \Headway\Job\Policies, next: list<\DateTimeImmutable>, history: list<Execution>, durations: list<array{height: int, tone: string}>, paused: ?array{paused_at: \DateTimeImmutable, paused_by: string}, target: ?TargetJob, targetLabel: ?string, failedInARow: int}|null
+     * What a job launches, for the line under its name: the target's label and the parameters it is started
+     * with, or the console command with its arguments.
+     */
+    public function launches(Job $job): string
+    {
+        if (null !== $job->targetId) {
+            $label = $this->targets->find($job->targetId)->label ?? $job->targetId;
+
+            return [] === $job->parameters ? $label : $label.' · '.self::parameters($job->parameters);
+        }
+        if (null !== $job->command) {
+            return $job->command;
+        }
+
+        $colon = strpos($job->id, ':');
+
+        return false === $colon ? $job->id : substr($job->id, $colon + 1);
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    public static function parameters(array $parameters): string
+    {
+        $pairs = [];
+        foreach ($parameters as $name => $value) {
+            $pairs[] = $name.' = '.match (true) {
+                \is_bool($value) => $value ? 'true' : 'false',
+                null === $value => 'null',
+                \is_scalar($value) => (string) $value,
+                default => (string) json_encode($value),
+            };
+        }
+
+        return implode(' · ', $pairs);
+    }
+
+    /**
+     * @return array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, policies: \Headway\Job\Policies, next: list<\DateTimeImmutable>, history: list<Execution>, durations: list<array{height: int, tone: string}>, paused: ?array{paused_at: \DateTimeImmutable, paused_by: string}, target: ?TargetJob, targetLabel: ?string, parameters: string, failedInARow: int}|null
      */
     public function job(string $jobId): ?array
     {
@@ -133,7 +188,8 @@ final readonly class Board
             ], $history)),
             'paused' => $this->states->paused()[$job->id] ?? null,
             'target' => $target,
-            'targetLabel' => null === $target ? null : ($this->targets->find($target->targetId)->label ?? $target->targetId),
+            'targetLabel' => null === $job->targetId ? null : ($this->targets->find($job->targetId)->label ?? $job->targetId),
+            'parameters' => self::parameters($job->parameters),
             'failedInARow' => $failedInARow,
         ];
     }
@@ -155,6 +211,27 @@ final readonly class Board
     public function executions(?ExecutionStatus $status, ?string $jobId, bool $hideFrequent, int $days = 1): array
     {
         return $this->executions->search($this->now()->modify(\sprintf('-%d days', $days)), $status, $jobId, $hideFrequent ? $this->frequentJobs() : [], 200);
+    }
+
+    /**
+     * One page of the executions screen, newest first, with how many executions match.
+     *
+     * @return array{items: list<Execution>, total: int, page: int, pages: int}
+     */
+    public function executionPage(?ExecutionStatus $status, ?string $jobId, bool $hideFrequent, int $days, int $page): array
+    {
+        $since = $this->now()->modify(\sprintf('-%d days', $days));
+        $quiet = $hideFrequent ? $this->frequentJobs() : [];
+        $total = $this->executions->count($since, $status, $jobId, $quiet);
+        $pages = max(1, (int) ceil($total / self::PAGE));
+        $page = max(1, min($pages, $page));
+
+        return [
+            'items' => $this->executions->search($since, $status, $jobId, $quiet, self::PAGE, ($page - 1) * self::PAGE),
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+        ];
     }
 
     /**

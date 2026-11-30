@@ -17,7 +17,7 @@ use Switchyard\Contracts\Schedule\TargetStatus;
  *
  * @internal
  *
- * @phpstan-type Command array{name: string, label: string, description: ?string, options: array<string, array{label: string, type: string, required: bool, default: string|int|bool|null, choices: list<string>}>}
+ * @phpstan-type Command array{class?: string, name: string, label: string, description: ?string, options: array<string, array{label: string, type: string, required: bool, default: string|int|bool|null, choices: list<string>}>}
  */
 final readonly class HostCommandTargets implements SchedulableTargetProviderInterface
 {
@@ -40,6 +40,23 @@ final readonly class HostCommandTargets implements SchedulableTargetProviderInte
                 $parameters[] = new TargetParameter($name, $option['label'], ParameterType::tryFrom($option['type']) ?? ParameterType::String, $option['required'], $option['default'], $option['choices']);
             }
             $targets[] = new SchedulableTarget(self::PREFIX.$command['name'], $command['label'], $parameters, null, $command['description']);
+        }
+
+        return $targets;
+    }
+
+    /**
+     * The targets that run the command of $class: what a #[Link] on that class starts from.
+     *
+     * @return list<string>
+     */
+    public function targetsOf(string $class): array
+    {
+        $targets = [];
+        foreach ($this->commands as $command) {
+            if ($class === ($command['class'] ?? null)) {
+                $targets[] = self::PREFIX.$command['name'];
+            }
         }
 
         return $targets;

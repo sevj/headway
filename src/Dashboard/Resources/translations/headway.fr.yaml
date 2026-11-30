@@ -1,13 +1,13 @@
-live:
-    label: En direct
-    ago: 'il y a %seconds% s'
-    pause: Pause
-    resume: Reprendre
+until:
+    due: maintenant
+    seconds: 'dans %count% s'
+    minutes: 'dans %count% min'
+    hours: 'dans %hours% h %minutes%'
+    days: 'dans %count% jours'
 nav:
+    home: Accueil
     jobs: Jobs
-    today: Aujourd'hui
     executions: Exécutions
-    health: Santé
 summary:
     runs: 'Runs 24 h'
     failed: 'Échecs 24 h'
@@ -21,11 +21,6 @@ activity:
 search:
     jobs: Jobs
     placeholder: Filtrer par nom, commande ou cible
-source:
-    from_product: 'de %product%'
-    code: code
-    product: produit
-    screens: écrans
 trigger:
     schedule: planning
     manual: manuel
@@ -86,6 +81,9 @@ note:
     target_cancelled: '%value% a été annulé'
     cancelled_queued: 'annulé par %value% avant de tourner'
     cancelled_following: 'annulé par %value% : Headway ne le suit plus, ce qu''il a lancé tourne peut-être encore'
+    worker_lost: 'le worker %value% s''est arrêté pendant le job : verrou repris'
+    lock_expired: 'le verrou du job a expiré avant la fin du run'
+    lock_released: 'verrou libéré par %value%'
     target_unknown: 'plus aucun produit installé ne connaît %value%'
 outcome:
     missed_group: '%count% runs manqués, jusqu''à %until%'
@@ -93,7 +91,7 @@ outcome:
 jobs:
     title: Jobs
     crumb: jobs
-    sub: '%count% jobs · %code% du code · %product% des produits · %screens% des écrans · %paused% en pause'
+    sub: '%count% jobs · %code% dans le code ou la config · %product% de maintenance · %screens% créés dans Headway · %paused% en pause'
     schedule_target: Planifier une cible
     figures:
         runs: Runs · 24 h
@@ -102,7 +100,6 @@ jobs:
         next: Prochain run
     col:
         job: Job · à traiter d'abord
-        source: Source
         schedule: Planning
         next: Prochain run
         last: Dernier run
@@ -110,17 +107,27 @@ jobs:
     strip_label: 'les %count% derniers runs'
     never: jamais lancé
     empty: 'Aucun job : aucun planning Symfony ne déclare de tâche que Headway lit, aucun produit ne déclare de tâche de maintenance, et aucune cible n''est planifiée.'
-    foot: échecs et ratés d'abord, puis par prochain run
+    foot: 'dans chaque groupe : échecs et ratés d''abord, puis par prochain run'
+    group:
+        screens: Créés dans Headway
+        code: Déclarés dans le code ou la config
+        product: Maintenance des produits
+        application: L'application
+        failed: un job de ce groupe est en échec
+        missed: un job de ce groupe a raté un lancement
 job:
+    lock:
+        held: 'Un run tient le verrou du job depuis %since% sur %worker% (jusqu''à %until% au plus tard) : les autres runs attendent ou sont sautés.'
+        release: Libérer le verrou
     jitter: Décalage aléatoire
     jitter_value: 'jusqu''à %seconds% s'
     environments: Environnements
     every_environment: tous
     not_here: 'pas en %environment%'
     from:
-        code: 'du code · planning %schedule%'
+        code: 'déclaré dans le code · planning %schedule%'
         product: 'tâche de maintenance d''un produit · %schedule%'
-        screens: 'créé sur une cible planifiable · %schedule%'
+        screens: 'créé dans Headway · %schedule%'
     created_by: 'créé par %who% le %when%'
     run_now: Lancer maintenant
     pause: Mettre en pause
@@ -129,6 +136,8 @@ job:
     delete: Supprimer
     done:
         ran: 'Le run est parti dans le transport des jobs.'
+        unlocked: 'Verrou libéré : le prochain run partira normalement, celui qui le tenait est noté en échec.'
+        not_locked: 'Aucun verrou n''était tenu.'
         paused: 'Le job est en pause : ses runs planifiés sont sautés jusqu''à la reprise.'
         resumed: 'Le job tourne de nouveau selon son planning.'
     paused_notice: 'Mis en pause par %who% le %when%. Ses runs planifiés sont sautés ; « Lancer maintenant » marche toujours.'
@@ -141,6 +150,7 @@ job:
     target: Cible
     parameters: Paramètres
     runs: Lance
+    command: Commande
     id: Id du job
     overlap: Chevauchement
     missed: Runs manqués
@@ -159,7 +169,7 @@ job:
 executions:
     title: Exécutions
     crumb: exécutions
-    sub: '%count% affichées · %days% dernier(s) jour(s)'
+    sub: '%count% exécutions · %days% dernier(s) jour(s)'
     filter:
         period: période
         status: statut
@@ -174,7 +184,10 @@ executions:
     empty: Aucune exécution ne correspond.
     foot_quiet: 'les succès des jobs fréquents sont masqués'
     foot_all: toutes les exécutions
-    limit: 200 au plus, les plus récentes d'abord
+    range: '%from%–%to% sur %total%, les plus récentes d''abord'
+    pages: Pages
+    previous: Page précédente
+    next_page: Page suivante
 execution:
     cancel: Annuler
     cancel_queued_confirm: 'Annuler ce run ? Il attend dans la file et ne tournera pas.'
@@ -199,8 +212,8 @@ execution:
     copied: Copié
     no_output: Aucune sortie enregistrée.
 today:
-    title: Aujourd'hui
-    crumb: aujourd'hui
+    title: Journées
+    crumb: journées
     day:
         '-1': Hier
         '0': Aujourd'hui
@@ -215,12 +228,18 @@ today:
     timeline_sub: les runs passés en barres, les prochains en traits
     legend:
         warning: manqué · trop long
+        band: 'jobs fréquents : lancements réussis'
+        next: prochains lancements
+        future: 'jobs fréquents : prochains lancements'
     empty: Rien n'a tourné ni ne tourne ce jour-là.
     foot: 'jobs toutes les 15 min ou plus souvent : leurs prochains runs en pointillé ; toutes les 5 min ou plus souvent : leurs succès en bande, leurs échecs restent des barres'
 health:
-    title: Santé
-    crumb: santé
-    sub: '%count% checks · %warnings% alertes · %criticals% critiques'
+    headline:
+        next: 'prochain lancement %time%'
+        nothing_planned: rien de prévu
+    fact:
+        jobs: jobs
+        paused: en pause
     check:
         scheduler_worker: worker scheduler
         job_transport: transport des jobs
@@ -281,3 +300,32 @@ job_new:
         timezone: Ce fuseau horaire n'existe pas.
         schedule: 'Ce planning n''est ni une expression cron (« 0 6 * * * ») ni un intervalle (« 2 minutes »).'
         name: 'Un nom est fait de minuscules, chiffres, « _ », « . » et « - ».'
+home:
+    failing:
+        title: '{1}Un échec.|{2}Deux échecs.|{3}Trois échecs.|{4}Quatre échecs.|{5}Cinq échecs.|]5,Inf[%count% échecs.'
+        since: Depuis %time%.
+        see: Voir les échecs
+    running:
+        title: Ça tourne.
+        since: 'tourne depuis %duration%.'
+        seconds: '%count% s'
+        minutes: '%count% min'
+        hours: '%hours% h %minutes%'
+        others: '{1}Une autre exécution en cours.|]1,Inf[%count% autres exécutions en cours.'
+    calm:
+        title: Tout roule.
+        text: Aucun job en échec.
+        next: 'Prochain lancement :'
+        at: 'à %time%, %until%.'
+        nothing_planned: Aucun lancement prévu.
+    empty:
+        title: Rien de planifié.
+        text: Aucun job déclaré pour l'instant.
+    day: La journée, heure par heure
+alert:
+    job_failed: Un lancement de job a échoué
+    job_missed: Un lancement de job n'a pas démarré
+    job_too_long: Un lancement de job dure trop longtemps
+    attribute:
+        job: job
+    create: Créer une alerte…

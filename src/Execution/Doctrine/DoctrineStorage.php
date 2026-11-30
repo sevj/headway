@@ -6,11 +6,14 @@ namespace Headway\Execution\Doctrine;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
 use Headway\Execution\Execution;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
+use Headway\Execution\JobLock;
+use Headway\Execution\JobLockStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\Note;
 use Headway\Execution\Outcome;
@@ -25,7 +28,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Uid\Ulid;
 
-final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface
+final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface, JobLockStoreInterface
 {
     private const string FORMAT = 'Y-m-d H:i:s';
 
@@ -33,17 +36,24 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
     private string $overrides;
     private string $heartbeats;
     private string $jobs;
+    private string $locks;
+    private string $workers;
     private \DateTimeZone $utc;
+    private HeadwaySchema $schema;
 
     public function __construct(
         private Connection $connection,
         private ClockInterface $clock = new NativeClock(),
         string $tablePrefix = 'headway_',
+        ?HeadwaySchema $schema = null,
     ) {
+        $this->schema = $schema ?? new HeadwaySchema($connection, $tablePrefix);
         $this->executions = $tablePrefix.'execution';
         $this->overrides = $tablePrefix.'override';
         $this->heartbeats = $tablePrefix.'heartbeat';
         $this->jobs = $tablePrefix.'job';
+        $this->locks = $tablePrefix.'lock';
+        $this->workers = $tablePrefix.'worker';
         $this->utc = new \DateTimeZone('UTC');
     }
 
@@ -159,7 +169,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             'environments' => [] === $job->policies->environments ? null : implode(',', $job->policies->environments),
         ];
         $current = $this->connection->fetchAssociative(\sprintf('SELECT target_id, schedule, parameters, overlap, missed, max_duration, timezone, jitter, environments FROM %s WHERE name = ?', $this->jobs), [$job->name]);
-        if (false !== $current && array_map($this->nullableString(...), $current) === array_map($this->nullableString(...), $values)) {
+        if (false !== $current && $this->sameJob($current, $values)) {
             return;
         }
         $values['updated_at'] = $this->time($this->clock->now());
@@ -264,16 +274,34 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         ));
     }
 
-    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50): array
+    public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50, int $offset = 0): array
     {
-        $query = $this->connection->createQueryBuilder()
+        $query = $this->searchQuery($since, $status, $jobId, $quietJobs)
             ->select('*')
-            ->from($this->executions)
-            ->where('scheduled_at >= :since')
-            ->setParameter('since', $this->time($since))
             ->orderBy('scheduled_at', 'DESC')
             ->addOrderBy('id', 'DESC')
-            ->setMaxResults($limit);
+            ->setMaxResults($limit)
+            ->setFirstResult(max(0, $offset));
+
+        return array_values(array_map($this->hydrate(...), $query->fetchAllAssociative()));
+    }
+
+    public function count(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = []): int
+    {
+        $count = $this->searchQuery($since, $status, $jobId, $quietJobs)->select('COUNT(*)')->fetchOne();
+
+        return is_numeric($count) ? (int) $count : 0;
+    }
+
+    /**
+     * @param list<string> $quietJobs
+     */
+    private function searchQuery(\DateTimeImmutable $since, ?ExecutionStatus $status, ?string $jobId, array $quietJobs): QueryBuilder
+    {
+        $query = $this->connection->createQueryBuilder()
+            ->from($this->executions)
+            ->where('scheduled_at >= :since')
+            ->setParameter('since', $this->time($since));
         if (null !== $status) {
             $query->andWhere('status = :status')->setParameter('status', $status->value);
         }
@@ -286,7 +314,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
                 ->setParameter('quiet', $quietJobs, ArrayParameterType::STRING);
         }
 
-        return array_values(array_map($this->hydrate(...), $query->fetchAllAssociative()));
+        return $query;
     }
 
     public function queuedBefore(\DateTimeImmutable $before): array
@@ -409,68 +437,58 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         return $beats;
     }
 
-    public function schema(): Schema
+    public function tryLock(string $jobId, string $executionId, string $worker, \DateTimeImmutable $expiresAt): bool
     {
-        $schema = new Schema();
+        try {
+            $this->connection->insert($this->locks, [
+                'job_id' => $jobId,
+                'execution_id' => $executionId,
+                'worker' => mb_substr($worker, 0, 190),
+                'acquired_at' => $this->time($this->clock->now()),
+                'expires_at' => $this->time($expiresAt),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
 
-        $executions = $schema->createTable($this->executions);
-        $executions->addColumn('id', Types::STRING, ['length' => 26]);
-        $executions->addColumn('job_id', Types::STRING, ['length' => 190]);
-        $executions->addColumn('schedule_name', Types::STRING, ['length' => 64]);
-        $executions->addColumn('trigger_type', Types::STRING, ['length' => 16]);
-        $executions->addColumn('operator', Types::STRING, ['length' => 190, 'notnull' => false]);
-        $executions->addColumn('status', Types::STRING, ['length' => 20]);
-        $executions->addColumn('scheduled_at', Types::STRING, ['length' => 19]);
-        $executions->addColumn('enqueued_at', Types::STRING, ['length' => 19]);
-        $executions->addColumn('started_at', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $executions->addColumn('finished_at', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $executions->addColumn('duration_ms', Types::BIGINT, ['notnull' => false]);
-        $executions->addColumn('worker', Types::STRING, ['length' => 190, 'notnull' => false]);
-        $executions->addColumn('exit_code', Types::INTEGER, ['notnull' => false]);
-        $executions->addColumn('output', Types::TEXT, ['notnull' => false]);
-        $executions->addColumn('error_class', Types::STRING, ['length' => 255, 'notnull' => false]);
-        $executions->addColumn('error_message', Types::TEXT, ['notnull' => false]);
-        $executions->addColumn('overran', Types::BOOLEAN, ['default' => false]);
-        $executions->addColumn('missed_count', Types::INTEGER, ['default' => 0]);
-        $executions->addColumn('missed_until', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $executions->addColumn('parameters', Types::TEXT);
-        $executions->addColumn('note', Types::TEXT, ['notnull' => false]);
-        $executions->addColumn('started_ref', Types::STRING, ['length' => 255, 'notnull' => false]);
-        $executions->setPrimaryKey(['id']);
-        $executions->addIndex(['job_id', 'scheduled_at'], $this->executions.'_by_job');
-        $executions->addIndex(['status', 'scheduled_at'], $this->executions.'_by_status');
-        $executions->addIndex(['scheduled_at'], $this->executions.'_by_time');
+        return true;
+    }
 
-        $overrides = $schema->createTable($this->overrides);
-        $overrides->addColumn('job_id', Types::STRING, ['length' => 190]);
-        $overrides->addColumn('paused', Types::BOOLEAN, ['default' => false]);
-        $overrides->addColumn('paused_at', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $overrides->addColumn('paused_by', Types::STRING, ['length' => 190, 'notnull' => false]);
-        $overrides->setPrimaryKey(['job_id']);
+    public function lockOf(string $jobId): ?JobLock
+    {
+        $row = $this->connection->fetchAssociative(\sprintf('SELECT * FROM %s WHERE job_id = ?', $this->locks), [$jobId]);
 
-        $heartbeats = $schema->createTable($this->heartbeats);
-        $heartbeats->addColumn('schedule_name', Types::STRING, ['length' => 64]);
-        $heartbeats->addColumn('beat_at', Types::STRING, ['length' => 19]);
-        $heartbeats->addColumn('worker', Types::STRING, ['length' => 190]);
-        $heartbeats->setPrimaryKey(['schedule_name']);
+        return false === $row ? null : $this->hydrateLock($row);
+    }
 
-        $jobs = $schema->createTable($this->jobs);
-        $jobs->addColumn('name', Types::STRING, ['length' => 100]);
-        $jobs->addColumn('target_id', Types::STRING, ['length' => 190]);
-        $jobs->addColumn('schedule', Types::STRING, ['length' => 100]);
-        $jobs->addColumn('parameters', Types::TEXT);
-        $jobs->addColumn('overlap', Types::STRING, ['length' => 10]);
-        $jobs->addColumn('missed', Types::STRING, ['length' => 10]);
-        $jobs->addColumn('max_duration', Types::INTEGER, ['notnull' => false]);
-        $jobs->addColumn('timezone', Types::STRING, ['length' => 64, 'notnull' => false]);
-        $jobs->addColumn('jitter', Types::INTEGER, ['default' => 0]);
-        $jobs->addColumn('environments', Types::STRING, ['length' => 255, 'notnull' => false]);
-        $jobs->addColumn('created_by', Types::STRING, ['length' => 190]);
-        $jobs->addColumn('created_at', Types::STRING, ['length' => 19]);
-        $jobs->addColumn('updated_at', Types::STRING, ['length' => 19]);
-        $jobs->setPrimaryKey(['name']);
+    public function locks(): array
+    {
+        return array_map($this->hydrateLock(...), $this->connection->fetchAllAssociative(\sprintf('SELECT * FROM %s ORDER BY acquired_at', $this->locks)));
+    }
 
-        return $schema;
+    public function unlock(string $jobId, string $executionId): bool
+    {
+        return 1 === $this->connection->delete($this->locks, ['job_id' => $jobId, 'execution_id' => $executionId]);
+    }
+
+    public function registerWorker(string $instance, string $host, int $pid): void
+    {
+        $this->connection->delete($this->workers, ['instance' => $instance]);
+        $this->connection->insert($this->workers, [
+            'instance' => mb_substr($instance, 0, 190),
+            'host' => mb_substr($host, 0, 190),
+            'pid' => $pid,
+            'started_at' => $this->time($this->clock->now()),
+        ]);
+        $this->connection->executeStatement(\sprintf('DELETE FROM %s WHERE started_at < ?', $this->workers), [$this->time($this->clock->now()->modify('-30 days'))]);
+    }
+
+    public function workerReplaced(string $instance): bool
+    {
+        return false !== $this->connection->fetchOne(
+            \sprintf('SELECT later.instance FROM %1$s owner JOIN %1$s later ON later.host = owner.host AND later.pid = owner.pid AND later.started_at > owner.started_at WHERE owner.instance = ?', $this->workers),
+            [$instance],
+        );
     }
 
     /**
@@ -478,23 +496,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
      */
     public function setupSql(): array
     {
-        $manager = $this->connection->createSchemaManager();
-        $platform = $this->connection->getDatabasePlatform();
-        $comparator = $manager->createComparator();
-        $sql = [];
-        foreach ($this->schema()->getTables() as $table) {
-            if (!$manager->tablesExist([$table->getName()])) {
-                $sql = [...$sql, ...$platform->getCreateTableSQL($table)];
-                continue;
-            }
-
-            $diff = $comparator->compareTables($manager->introspectTable($table->getName()), $table);
-            if (!$diff->isEmpty()) {
-                $sql = [...$sql, ...$platform->getAlterTableSQL($diff)];
-            }
-        }
-
-        return $sql;
+        return $this->schema->pendingSql();
     }
 
     /**
@@ -502,12 +504,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
      */
     public function setup(): array
     {
-        $sql = $this->setupSql();
-        foreach ($sql as $statement) {
-            $this->connection->executeStatement($statement);
-        }
-
-        return $sql;
+        return $this->schema->apply();
     }
 
     private function time(\DateTimeImmutable $time): string
@@ -538,6 +535,38 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
     private function nullableString(mixed $value): ?string
     {
         return null === $value ? null : $this->string($value);
+    }
+
+    /**
+     * @param array<string, mixed> $current
+     * @param array<string, mixed> $values
+     */
+    private function sameJob(array $current, array $values): bool
+    {
+        $normalize = function (array $row): array {
+            $parameters = json_decode($this->string($row['parameters'] ?? ''), true);
+            if (\is_array($parameters)) {
+                ksort($parameters);
+            }
+
+            return [...array_map($this->nullableString(...), $row), 'parameters' => $parameters];
+        };
+
+        return $normalize($current) === $normalize($values);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateLock(array $row): JobLock
+    {
+        return new JobLock(
+            $this->string($row['job_id']),
+            $this->string($row['execution_id']),
+            $this->string($row['worker']),
+            $this->read($this->string($row['acquired_at'])),
+            $this->read($this->string($row['expires_at'])),
+        );
     }
 
     /**

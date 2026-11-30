@@ -66,7 +66,7 @@ framework:
 ```
 
 ```
-bin/console headway:setup               # or headway:setup --dump-sql for a migration
+bin/console switchyard:setup            # every Switchyard product's tables; headway:setup for Headway's alone, --dump-sql for a migration
 bin/console messenger:consume scheduler_default scheduler_headway
 bin/console messenger:consume headway_jobs
 ```

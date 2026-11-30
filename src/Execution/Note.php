@@ -20,6 +20,9 @@ final class Note
     public const string TARGET_UNKNOWN = 'target_unknown';
     public const string CANCELLED_QUEUED = 'cancelled_queued';
     public const string CANCELLED_FOLLOWING = 'cancelled_following';
+    public const string WORKER_LOST = 'worker_lost';
+    public const string LOCK_EXPIRED = 'lock_expired';
+    public const string LOCK_RELEASED = 'lock_released';
 
     public static function make(string $code, string|int|null $value = null): string
     {

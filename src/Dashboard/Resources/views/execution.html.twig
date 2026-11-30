@@ -12,7 +12,7 @@
 <div class="sub">{% if product %}{{ hw.product(product) }} {% endif %}{{ 'execution.sub'|trans({'%id%': execution.id}) }} · {{ hw.trigger(execution) }}{% if execution.worker %} · {{ 'execution.worker'|trans({'%worker%': execution.worker}) }}{% endif %}</div></div>
 <div class="sy-actions">
 {% if can_operate and execution.cancellable %}
-<form method="post" action="{{ path('headway_execution_cancel', {id: execution.id}) }}" style="display: inline" data-confirm="{{ (execution.startedRef ? 'execution.cancel_following_confirm' : 'execution.cancel_queued_confirm')|trans }}">
+<form method="post" action="{{ path('headway_execution_cancel', {id: execution.id}) }}" class="sy-inline-form" data-confirm="{{ (execution.startedRef ? 'execution.cancel_following_confirm' : 'execution.cancel_queued_confirm')|trans }}">
 <input type="hidden" name="_token" value="{{ sy_token('headway_execution_cancel', execution.id) }}">
 <button class="sy-btn dng" type="submit">{{ sy_icon('x', 14) }}{{ 'execution.cancel'|trans }}</button>
 </form>
@@ -31,10 +31,10 @@
 
 {% if execution.note %}<div class="sy-notice{{ execution.status.value in ['missed', 'too_long'] ? ' warning' : '' }}"><span class="sy-dot {{ execution.status.tone }}"></span><div>{% include '@Headway/_outcome.html.twig' %}</div></div>{% endif %}
 
-<div class="hw-cols">
+<div class="sy-split even">
 <section class="sy-panel">
 <div class="sy-ph"><h2>{{ execution.errorMessage ? 'execution.error'|trans : 'execution.details'|trans }}</h2></div>
-<div class="sy-kv" style="padding: 16px 20px">
+<div class="sy-kv sy-pad">
 {% if execution.errorClass %}<span>{{ 'execution.class'|trans }}</span><span>{{ execution.errorClass }}</span>{% endif %}
 {% if execution.errorMessage %}<span>{{ 'execution.message'|trans }}</span><span>{{ execution.errorMessage }}</span>{% endif %}
 <span>{{ 'col.trigger'|trans }}</span><span>{{ hw.trigger(execution) }}</span>
