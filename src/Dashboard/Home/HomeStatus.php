@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Headway\Dashboard\Home;
 
 use Headway\Dashboard\Board;
+use Headway\Dashboard\SuiteHealth;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Health\HealthCheck;
 use Headway\Health\HealthChecks;
@@ -111,8 +112,8 @@ final readonly class HomeStatus
                 ucfirst($this->translator->trans('health.check.'.$check->id, [], 'headway')),
                 mb_strimwidth($detail, 0, self::DETAIL_WIDTH, '…'),
                 $now,
-                $this->urls->generate('headway_health'),
-                $this->urls->generate('headway_health'),
+                SuiteHealth::url($this->urls),
+                SuiteHealth::url($this->urls),
             );
         }
 

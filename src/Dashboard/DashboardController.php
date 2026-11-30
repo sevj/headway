@@ -11,7 +11,6 @@ use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Execution\Trigger;
-use Headway\Health\HealthChecks;
 use Headway\Job\JobCatalog;
 use Headway\Job\MissedRunPolicy;
 use Headway\Job\OverlapPolicy;
@@ -47,7 +46,6 @@ final readonly class DashboardController
         private JobStateStoreInterface $states,
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
-        private HealthChecks $health,
         private HomeStatus $home,
         private JobGroups $groups,
         private string $environment = 'prod',
@@ -233,12 +231,13 @@ final readonly class DashboardController
         return $this->render('today.html.twig', $this->board->day($offset) + ['offset' => $offset]);
     }
 
+    /**
+     * The health page moved to Headway's block of the suite's general page.
+     */
     #[Route('/health', name: 'headway_health', methods: ['GET'])]
-    public function health(): Response
+    public function health(): RedirectResponse
     {
-        $this->access->require(Access::VIEW);
-
-        return $this->render('health.html.twig', ['checks' => $this->health->all()]);
+        return new RedirectResponse(SuiteHealth::url($this->urls), 301);
     }
 
     private function operable(Request $request, string $action, string $id): \Headway\Job\Job

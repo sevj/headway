@@ -8,7 +8,6 @@ nav:
     home: Home
     jobs: Jobs
     executions: Executions
-    health: Health
 summary:
     runs: 'Runs 24 h'
     failed: 'Failed 24 h'
@@ -227,9 +226,12 @@ today:
     empty: Nothing ran or runs this day.
     foot: 'jobs every 15 min or more often: their next runs as a dotted line; every 5 min or more often: their successful runs as a band, their failures still as bars'
 health:
-    title: Health
-    crumb: health
-    sub: '%count% checks · %warnings% warnings · %criticals% critical'
+    headline:
+        next: 'next launch %time%'
+        nothing_planned: nothing planned
+    fact:
+        jobs: jobs
+        paused: paused
     check:
         scheduler_worker: scheduler worker
         job_transport: job transport

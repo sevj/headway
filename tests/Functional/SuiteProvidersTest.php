@@ -8,6 +8,7 @@ use Headway\Dashboard\Access;
 use Headway\Dashboard\Board;
 use Headway\Dashboard\Suite\HeadwayActivity;
 use Headway\Dashboard\Suite\HeadwayHealth;
+use Headway\Dashboard\Suite\HeadwayHealthDetails;
 use Headway\Dashboard\Suite\HeadwaySearch;
 use Headway\Dashboard\Suite\HeadwaySummary;
 use Headway\Execution\Doctrine\DoctrineStorage;
@@ -68,7 +69,15 @@ final class SuiteProvidersTest extends KernelTestCase
         $worker = array_values(array_filter($checks, static fn ($check): bool => 'headway.scheduler_worker' === $check->id))[0];
         self::assertSame(HealthStatus::Critical, $worker->status);
         self::assertSame('scheduler worker', $worker->label);
-        self::assertSame('/switchyard/headway/health', $worker->url);
+        self::assertNull($worker->url, 'the worker has no screen of its own');
+        $failed = array_values(array_filter($checks, static fn ($check): bool => 'headway.failed' === $check->id))[0];
+        self::assertSame('/switchyard/headway/executions?status=failed', $failed->url);
+
+        $details = new HeadwayHealthDetails($board, $translator);
+        self::assertSame('headway', $details->product());
+        self::assertCount(1, $details->headline());
+        self::assertSame(['jobs', 'paused'], array_map(static fn ($fact): string => $fact->label, $details->facts()));
+        self::assertSame([], $details->probes(), 'Headway has no HTTP probe');
 
         $summary = (new HeadwaySummary($board, $translator, $router))->summary();
         self::assertSame(["Runs 24\u{a0}h", "Failed 24\u{a0}h", "Missed 24\u{a0}h"], array_map(static fn ($figure): string => $figure->label, $summary->figures));

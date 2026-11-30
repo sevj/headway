@@ -13,7 +13,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Headway's checks on the suite's health page and in its "needs attention" list.
+ * Headway's checks in its block of the suite's general page and in its "needs attention" list. A check about
+ * runs or jobs leads to the screen that lists them.
  *
  * @internal
  */
@@ -33,7 +34,6 @@ final readonly class HeadwayHealth implements HealthCheckProviderInterface
 
     public function checks(): iterable
     {
-        $url = $this->urls->generate('headway_health');
         foreach ($this->checks->all() as $check) {
             yield new SuiteCheck(
                 'headway.'.$check->id,
@@ -45,7 +45,11 @@ final readonly class HeadwayHealth implements HealthCheckProviderInterface
                     default => HealthStatus::Ok,
                 },
                 '' === $check->message ? $check->detail : $this->translator->trans($check->message, $check->params, 'headway'),
-                $url,
+                match ($check->id) {
+                    'failed', 'missed' => $this->urls->generate('headway_executions', ['status' => $check->id]),
+                    'paused' => $this->urls->generate('headway_jobs'),
+                    default => null,
+                },
             );
         }
     }

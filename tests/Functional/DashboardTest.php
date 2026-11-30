@@ -91,8 +91,9 @@ final class DashboardTest extends WebTestCase
         self::assertStringNotContainsString('/run"', $home, 'no action from the home page');
         self::assertStringNotContainsString('/jobs/new', $home);
 
-        $health = $this->page('/switchyard/headway/health');
-        self::assertStringContainsString('scheduler worker', $health);
+        $this->browser->request('GET', '/switchyard/headway/health');
+        self::assertResponseRedirects('/switchyard#headway', 301, 'the health page moved to the suite\'s general page');
+        self::assertDoesNotMatchRegularExpression('#class="sy-nav[^"]*" href="/switchyard/headway/health"#', $home, 'no Health item in the menu');
 
         $form = $this->page('/switchyard/headway/jobs/new');
         self::assertStringContainsString('fake.workflow.sync', $form);
@@ -186,9 +187,6 @@ final class DashboardTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('Planifier une cible', (string) $this->browser->getResponse()->getContent());
-
-        $this->browser->request('GET', '/switchyard/headway/health', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
-        self::assertStringContainsString('Aucun worker scheduler ne lit', (string) $this->browser->getResponse()->getContent());
 
         $this->storage->recordMissed('command:headway:detect', 'headway', new \DateTimeImmutable('2026-11-28 13:00', new \DateTimeZone('UTC')), null, 'worker_down');
         $this->browser->request('GET', '/switchyard/headway/executions', server: ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
