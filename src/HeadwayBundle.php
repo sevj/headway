@@ -39,6 +39,7 @@ use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\SignallingExecutionStore;
+use Headway\Execution\TargetFinishedListener;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Health\HealthChecks;
 use Headway\Job\HostCommandTargets;
@@ -64,6 +65,7 @@ use Switchyard\Contracts\Link\LinkProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
 use Switchyard\Contracts\Schedule\SchedulableTargetProviderInterface;
+use Switchyard\Contracts\Schedule\TargetFinished;
 use Switchyard\Contracts\Signal\AlertTypeProviderInterface;
 use Switchyard\Kit\Health\HealthCheckProviderInterface;
 use Switchyard\Kit\Health\ProductHealthDetailsProviderInterface;
@@ -361,6 +363,10 @@ final class HeadwayBundle extends AbstractBundle
             $config['missed_run_grace'],
             service(TargetRegistry::class),
         ]);
+        if (class_exists(TargetFinished::class)) {
+            $services->set(TargetFinishedListener::class)->args([service(Detector::class)])
+                ->tag('kernel.event_listener', ['event' => TargetFinished::class]);
+        }
         $services->set(HealthChecks::class)->args([
             service(JobCatalog::class),
             service(ExecutionStoreInterface::class),

@@ -8,7 +8,11 @@ use Headway\Execution\Detector;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\Trigger;
 use Headway\Job\PolicyResolver;
+use Headway\Job\TargetRegistry;
+use Headway\Tests\Fixtures\App\FakeProduct;
 use Headway\Tests\Unit\StorageTestCase;
+use Switchyard\Contracts\Reference\ObjectReference;
+use Switchyard\Contracts\Schedule\TargetStatus;
 
 final class DetectorTest extends StorageTestCase
 {
@@ -30,5 +34,22 @@ final class DetectorTest extends StorageTestCase
         self::assertSame(ExecutionStatus::TooLong, $flagged?->status);
         self::assertTrue($flagged->overran);
         self::assertSame(ExecutionStatus::Running, $this->storage->get($fresh)?->status);
+    }
+
+    public function testARunEndsAsSoonAsItsTargetSaysItFinished(): void
+    {
+        FakeProduct::$runs = ['run-1' => TargetStatus::Failed, 'run-2' => TargetStatus::Running];
+        $ended = $this->storage->enqueue('target:sync', 'default', Trigger::Schedule, $this->at('14:00'));
+        $this->storage->start($ended, 'web-1:1');
+        $this->storage->attachStarted($ended, 'fake:run:run-1');
+        $other = $this->storage->enqueue('target:sync', 'default', Trigger::Schedule, $this->at('14:00'));
+        $this->storage->start($other, 'web-1:2');
+        $this->storage->attachStarted($other, 'fake:run:run-2');
+
+        $detector = new Detector($this->storage, new PolicyResolver(), $this->clock, targets: new TargetRegistry([new FakeProduct()]));
+
+        self::assertSame(1, $detector->targetFinished(new ObjectReference('fake', 'run', 'run-1')));
+        self::assertSame(ExecutionStatus::Failed, $this->storage->get($ended)?->status);
+        self::assertSame(ExecutionStatus::Running, $this->storage->get($other)?->status);
     }
 }

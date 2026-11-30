@@ -56,6 +56,18 @@ final readonly class Detector
         return $found;
     }
 
+    public function targetFinished(ObjectReference $started): int
+    {
+        $ended = 0;
+        foreach ($this->executions->followingStarted() as $execution) {
+            if ((string) $started === $execution->startedRef && $this->follow($execution)) {
+                ++$ended;
+            }
+        }
+
+        return $ended;
+    }
+
     private function follow(Execution $execution): bool
     {
         $reference = $execution->startedRef ?? '';

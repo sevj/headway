@@ -9,6 +9,8 @@ of `README.md` for the definition of the public API.
 ## [Unreleased]
 
 ### Added
+- A run that follows a target (a Fluxx workflow) ends as soon as the target dispatches switchyard-contracts'
+  `TargetFinished`, instead of on the detector's next poll, about a minute later. The poll stays the safety net.
 - The suite's links (switchyard-contracts' experimental `Link`, drawn by switchyard-kit's yard plan): each job
   declares that it schedules its target, whether it comes from `headway.schedule` (`config:…`), the screens
   (`screen:…`) or a product's tasks (`task:<product>.…`, drawn as that product's maintenance). A job on one of the
