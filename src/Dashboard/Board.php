@@ -14,7 +14,6 @@ use Headway\Job\Job;
 use Headway\Job\JobCatalog;
 use Headway\Job\PolicyResolver;
 use Headway\Job\TargetRegistry;
-use Headway\Schedule\HeadwaySchedule;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -41,8 +40,6 @@ final readonly class Board
         private ClockInterface $clock,
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
-        /** @var array<string, string> the targets headway.schedule names, keyed by job name */
-        private array $configTargets = [],
     ) {
     }
 
@@ -120,18 +117,18 @@ final readonly class Board
     }
 
     /**
-     * What a job launches, for the line under its name: the target's label for a job created in Headway,
-     * else the task or command, without the job id's prefix.
+     * What a job launches, for the line under its name: the target's label and the parameters it is started
+     * with, or the console command with its arguments.
      */
     public function launches(Job $job): string
     {
-        $targetId = match (true) {
-            str_starts_with($job->id, TargetJob::ID_PREFIX) => $this->targetJobs->targetJob(substr($job->id, \strlen(TargetJob::ID_PREFIX)))?->targetId,
-            str_starts_with($job->id, HeadwaySchedule::CONFIG_PREFIX) => $this->configTargets[substr($job->id, \strlen(HeadwaySchedule::CONFIG_PREFIX))] ?? null,
-            default => false,
-        };
-        if (false !== $targetId) {
-            return null === $targetId ? $job->id : ($this->targets->find($targetId)->label ?? $targetId);
+        if (null !== $job->targetId) {
+            $label = $this->targets->find($job->targetId)->label ?? $job->targetId;
+
+            return [] === $job->parameters ? $label : $label.' · '.self::parameters($job->parameters);
+        }
+        if (null !== $job->command) {
+            return $job->command;
         }
 
         $colon = strpos($job->id, ':');
@@ -140,7 +137,25 @@ final readonly class Board
     }
 
     /**
-     * @return array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, policies: \Headway\Job\Policies, next: list<\DateTimeImmutable>, history: list<Execution>, durations: list<array{height: int, tone: string}>, paused: ?array{paused_at: \DateTimeImmutable, paused_by: string}, target: ?TargetJob, targetLabel: ?string, failedInARow: int}|null
+     * @param array<string, mixed> $parameters
+     */
+    public static function parameters(array $parameters): string
+    {
+        $pairs = [];
+        foreach ($parameters as $name => $value) {
+            $pairs[] = $name.' = '.match (true) {
+                \is_bool($value) => $value ? 'true' : 'false',
+                null === $value => 'null',
+                \is_scalar($value) => (string) $value,
+                default => (string) json_encode($value),
+            };
+        }
+
+        return implode(' · ', $pairs);
+    }
+
+    /**
+     * @return array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, policies: \Headway\Job\Policies, next: list<\DateTimeImmutable>, history: list<Execution>, durations: list<array{height: int, tone: string}>, paused: ?array{paused_at: \DateTimeImmutable, paused_by: string}, target: ?TargetJob, targetLabel: ?string, parameters: string, failedInARow: int}|null
      */
     public function job(string $jobId): ?array
     {
@@ -173,7 +188,8 @@ final readonly class Board
             ], $history)),
             'paused' => $this->states->paused()[$job->id] ?? null,
             'target' => $target,
-            'targetLabel' => null === $target ? null : ($this->targets->find($target->targetId)->label ?? $target->targetId),
+            'targetLabel' => null === $job->targetId ? null : ($this->targets->find($job->targetId)->label ?? $job->targetId),
+            'parameters' => self::parameters($job->parameters),
             'failedInARow' => $failedInARow,
         ];
     }

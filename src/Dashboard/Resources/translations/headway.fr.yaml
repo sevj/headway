@@ -143,6 +143,7 @@ job:
     target: Cible
     parameters: Paramètres
     runs: Lance
+    command: Commande
     id: Id du job
     overlap: Chevauchement
     missed: Runs manqués

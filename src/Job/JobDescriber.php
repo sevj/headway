@@ -43,7 +43,18 @@ final readonly class JobDescriber
         $source = $schedule === $this->productSchedule ? JobSource::Product : JobSource::Code;
 
         if ($provider instanceof NamedMessageProvider) {
-            return new Job($provider->getId(), $schedule, $provider->source, $provider->label, $message->getTrigger());
+            $named = $provider->message;
+
+            return new Job(
+                $provider->getId(),
+                $schedule,
+                $provider->source,
+                $provider->label,
+                $message->getTrigger(),
+                command: $named instanceof RunCommandMessage ? $named->input : null,
+                targetId: $named instanceof StartTarget ? $named->targetId : null,
+                parameters: $named instanceof StartTarget ? $named->parameters : [],
+            );
         }
 
         if (!$provider instanceof StaticMessageProvider) {
@@ -75,6 +86,6 @@ final readonly class JobDescriber
 
         $inline = JobSource::Product === $source && $first instanceof RunCommandMessage && str_starts_with($first->input, 'headway:');
 
-        return new Job($this->aliases[$id] ?? $id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline);
+        return new Job($this->aliases[$id] ?? $id, $schedule, $source, $label, $message->getTrigger(), $transports, $inline, $first instanceof RunCommandMessage ? $first->input : null);
     }
 }

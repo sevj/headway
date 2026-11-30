@@ -154,7 +154,8 @@ final class DashboardTest extends WebTestCase
         $jobs = $this->page('/switchyard/headway/jobs');
         self::assertMatchesRegularExpression('/hw-job"><span class="hw-mark-icon" aria-hidden="true"><svg class="fake-mark".*?Prune/s', $jobs, 'the product task carries the product mark');
         self::assertMatchesRegularExpression('/<summary data-refresh-region="head-product-fake">.*?fake-mark.*?<strong>Fake/s', $jobs, 'and its maintenance group carries the product mark and name');
-        self::assertDoesNotMatchRegularExpression('/fake-mark[^\n]*app:import/', $jobs, 'a job of the application has no product mark');
+        self::assertDoesNotMatchRegularExpression('/fake-mark[^\n]*app:import --source=erp/', $jobs, 'a job of the application has no product mark');
+        self::assertStringContainsString('<small>app:import --source=prune</small>', $jobs, 'a product task shows the command it runs, with its arguments');
 
         foreach (['/switchyard/headway/jobs/screen:sync_2min', '/switchyard/headway/executions', '/switchyard/headway/executions/'.$run, '/switchyard/headway/today'] as $url) {
             self::assertStringContainsString('fake-mark', $this->page($url), $url);

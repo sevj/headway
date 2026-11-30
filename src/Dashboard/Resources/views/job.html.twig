@@ -37,8 +37,9 @@
 <div class="sy-kv sy-pad">
 <span>{{ 'job.schedule'|trans }}</span><span>{{ hw.words(words) }}{% if words.expression %} <span class="sy-mu">· {{ words.expression }}</span>{% endif %}</span>
 {% if product %}<span>{{ 'job.product'|trans }}</span><span>{{ hw.product(product) }}</span>{% endif %}
-{% if target %}<span>{{ 'job.target'|trans }}</span><span>{{ targetLabel }} <span class="sy-mu">· {{ target.targetId }}</span></span>
-<span>{{ 'job.parameters'|trans }}</span><span>{% for name, value in target.parameters %}{{ name }} = {{ value }}{{ not loop.last ? ' · ' : '' }}{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endfor %}</span>
+{% if job.targetId %}<span>{{ 'job.target'|trans }}</span><span>{{ targetLabel }} <span class="sy-mu">· {{ job.targetId }}</span></span>
+<span>{{ 'job.parameters'|trans }}</span><span>{% if job.parameters %}<code>{{ parameters }}</code>{% else %}<span class="sy-mu">{{ 'job.none'|trans }}</span>{% endif %}</span>
+{% elseif job.command %}<span>{{ 'job.command'|trans }}</span><span><code>{{ job.command }}</code></span>
 {% else %}<span>{{ 'job.runs'|trans }}</span><span>{{ job.label }}</span>{% endif %}
 <span>{{ 'job.id'|trans }}</span><span>{{ job.id }}</span>
 <span>{{ 'job.overlap'|trans }}</span><span>{{ ('policy.overlap.' ~ policies.overlap.value)|trans }}</span>

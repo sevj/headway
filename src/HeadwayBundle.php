@@ -398,7 +398,6 @@ final class HeadwayBundle extends AbstractBundle
             service('clock'),
             service(TargetJobStoreInterface::class),
             service(TargetRegistry::class),
-            param('headway.config_targets'),
         ]);
         $services->set(HomeStatus::class)->args([
             service(Board::class),

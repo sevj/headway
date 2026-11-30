@@ -143,6 +143,7 @@ job:
     target: Target
     parameters: Parameters
     runs: Runs
+    command: Command
     id: Job id
     overlap: Overlap
     missed: Missed runs
