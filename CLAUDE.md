@@ -44,7 +44,7 @@ To see a page, drive headless Edge over CDP as `../tollbooth/scripts/browse.ts` 
   | `Schedule` | Taking over the Symfony schedules (`DecorateSchedulesPass`, `HostScheduleDecorator`), the `Planner` that runs in the scheduler worker, Headway's own schedule, the heartbeat |
   | `Health` | Health checks |
   | `Command` | Console commands |
-- Times are stored as UTC strings (`Y-m-d H:i:s`), portable across PostgreSQL, MySQL and SQLite.
+- Times are date columns (switchyard-kit's `utc_datetime_immutable`, written and read in UTC), JSON in `json` columns. The tables are declared in `Execution\Doctrine\HeadwaySchema`; a change that converts rows is an `UpgradeStep` there.
 - Symfony 8.2 moved the Scheduler into its own `SchedulerBundle` (pass at priority 8) and unwraps `RedispatchMessage` into a `TransportNamesStamp` in the transport; `DecorateSchedulesPass` runs at -16 so it comes after it in both 7.4 and 8.x. Tests run on both (`--prefer-lowest` gives 7.4.0).
 - The scheduler worker only decides what is due: it sends a `RunJob` message, wrapped in Messenger's `RedispatchMessage`, to the job transport (`headway_jobs`). The job worker runs the work and records the execution. A message yielded by a schedule is handled inside the scheduler worker unless it is redispatched, since it carries a `ReceivedStamp` and Messenger routing does not apply.
 - Host schedules are read by decorating their providers: the host's `#[AsCronTask]` and schedule providers are not changed.

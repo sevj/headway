@@ -39,8 +39,19 @@ of `README.md` for the definition of the public API.
 - Jobs: the source column is wide enough for a product's name, and the next run says how long is left ("in 4 min").
 - Executions: 50 a page with page links that keep the filters, the count of every matching execution in the subtitle and "1–50 of 640" in the footer, instead of the newest 200 only.
 
+- Typed columns, as in the rest of the Switchyard suite: every time is a date column (switchyard-kit's
+  `utc_datetime_immutable`, PostgreSQL `timestamp`, MySQL `datetime`, written and read in UTC) instead of a
+  `Y-m-d H:i:s` string, and `parameters` (executions and screen jobs) is a `json` column instead of text.
+- The tables are declared to switchyard-kit (`HeadwaySchema`, tag `switchyard.schema`): `bin/console switchyard:setup`
+  creates and updates them with the other products' tables. `headway:setup` stays and does the same for Headway alone.
+  Needs switchyard-kit's `feature/storage` (raise the constraint at release).
+
 ### Upgrade notes
 
+- Run `bin/console switchyard:setup` (or `headway:setup`) once after the upgrade: it converts the existing rows
+  in place (upgrade step `0.7-typed-columns`, recorded in `switchyard_schema_version`). With `--dump-sql`, the
+  conversion is part of the SQL to put in a migration. Breaking for anyone who reads Headway's tables directly:
+  times are dates and `parameters` is JSON.
 - `ExecutionStoreInterface::search()` takes an `$offset` after `$limit`, and the interface gains `count()` (same criteria, no limit). An application with its own execution store adds both.
 
 ## [0.6.1] - 2026-11-29

@@ -7,7 +7,6 @@ namespace Headway\Execution\Doctrine;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
-use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Types\Types;
 use Headway\Execution\Execution;
 use Headway\Execution\ExecutionStatus;
@@ -35,12 +34,15 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
     private string $heartbeats;
     private string $jobs;
     private \DateTimeZone $utc;
+    private HeadwaySchema $schema;
 
     public function __construct(
         private Connection $connection,
         private ClockInterface $clock = new NativeClock(),
         string $tablePrefix = 'headway_',
+        ?HeadwaySchema $schema = null,
     ) {
+        $this->schema = $schema ?? new HeadwaySchema($connection, $tablePrefix);
         $this->executions = $tablePrefix.'execution';
         $this->overrides = $tablePrefix.'override';
         $this->heartbeats = $tablePrefix.'heartbeat';
@@ -160,7 +162,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
             'environments' => [] === $job->policies->environments ? null : implode(',', $job->policies->environments),
         ];
         $current = $this->connection->fetchAssociative(\sprintf('SELECT target_id, schedule, parameters, overlap, missed, max_duration, timezone, jitter, environments FROM %s WHERE name = ?', $this->jobs), [$job->name]);
-        if (false !== $current && array_map($this->nullableString(...), $current) === array_map($this->nullableString(...), $values)) {
+        if (false !== $current && $this->sameJob($current, $values)) {
             return;
         }
         $values['updated_at'] = $this->time($this->clock->now());
@@ -428,92 +430,12 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         return $beats;
     }
 
-    public function schema(): Schema
-    {
-        $schema = new Schema();
-
-        $executions = $schema->createTable($this->executions);
-        $executions->addColumn('id', Types::STRING, ['length' => 26]);
-        $executions->addColumn('job_id', Types::STRING, ['length' => 190]);
-        $executions->addColumn('schedule_name', Types::STRING, ['length' => 64]);
-        $executions->addColumn('trigger_type', Types::STRING, ['length' => 16]);
-        $executions->addColumn('operator', Types::STRING, ['length' => 190, 'notnull' => false]);
-        $executions->addColumn('status', Types::STRING, ['length' => 20]);
-        $executions->addColumn('scheduled_at', Types::STRING, ['length' => 19]);
-        $executions->addColumn('enqueued_at', Types::STRING, ['length' => 19]);
-        $executions->addColumn('started_at', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $executions->addColumn('finished_at', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $executions->addColumn('duration_ms', Types::BIGINT, ['notnull' => false]);
-        $executions->addColumn('worker', Types::STRING, ['length' => 190, 'notnull' => false]);
-        $executions->addColumn('exit_code', Types::INTEGER, ['notnull' => false]);
-        $executions->addColumn('output', Types::TEXT, ['notnull' => false]);
-        $executions->addColumn('error_class', Types::STRING, ['length' => 255, 'notnull' => false]);
-        $executions->addColumn('error_message', Types::TEXT, ['notnull' => false]);
-        $executions->addColumn('overran', Types::BOOLEAN, ['default' => false]);
-        $executions->addColumn('missed_count', Types::INTEGER, ['default' => 0]);
-        $executions->addColumn('missed_until', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $executions->addColumn('parameters', Types::TEXT);
-        $executions->addColumn('note', Types::TEXT, ['notnull' => false]);
-        $executions->addColumn('started_ref', Types::STRING, ['length' => 255, 'notnull' => false]);
-        $executions->setPrimaryKey(['id']);
-        $executions->addIndex(['job_id', 'scheduled_at'], $this->executions.'_by_job');
-        $executions->addIndex(['status', 'scheduled_at'], $this->executions.'_by_status');
-        $executions->addIndex(['scheduled_at'], $this->executions.'_by_time');
-
-        $overrides = $schema->createTable($this->overrides);
-        $overrides->addColumn('job_id', Types::STRING, ['length' => 190]);
-        $overrides->addColumn('paused', Types::BOOLEAN, ['default' => false]);
-        $overrides->addColumn('paused_at', Types::STRING, ['length' => 19, 'notnull' => false]);
-        $overrides->addColumn('paused_by', Types::STRING, ['length' => 190, 'notnull' => false]);
-        $overrides->setPrimaryKey(['job_id']);
-
-        $heartbeats = $schema->createTable($this->heartbeats);
-        $heartbeats->addColumn('schedule_name', Types::STRING, ['length' => 64]);
-        $heartbeats->addColumn('beat_at', Types::STRING, ['length' => 19]);
-        $heartbeats->addColumn('worker', Types::STRING, ['length' => 190]);
-        $heartbeats->setPrimaryKey(['schedule_name']);
-
-        $jobs = $schema->createTable($this->jobs);
-        $jobs->addColumn('name', Types::STRING, ['length' => 100]);
-        $jobs->addColumn('target_id', Types::STRING, ['length' => 190]);
-        $jobs->addColumn('schedule', Types::STRING, ['length' => 100]);
-        $jobs->addColumn('parameters', Types::TEXT);
-        $jobs->addColumn('overlap', Types::STRING, ['length' => 10]);
-        $jobs->addColumn('missed', Types::STRING, ['length' => 10]);
-        $jobs->addColumn('max_duration', Types::INTEGER, ['notnull' => false]);
-        $jobs->addColumn('timezone', Types::STRING, ['length' => 64, 'notnull' => false]);
-        $jobs->addColumn('jitter', Types::INTEGER, ['default' => 0]);
-        $jobs->addColumn('environments', Types::STRING, ['length' => 255, 'notnull' => false]);
-        $jobs->addColumn('created_by', Types::STRING, ['length' => 190]);
-        $jobs->addColumn('created_at', Types::STRING, ['length' => 19]);
-        $jobs->addColumn('updated_at', Types::STRING, ['length' => 19]);
-        $jobs->setPrimaryKey(['name']);
-
-        return $schema;
-    }
-
     /**
      * @return list<string>
      */
     public function setupSql(): array
     {
-        $manager = $this->connection->createSchemaManager();
-        $platform = $this->connection->getDatabasePlatform();
-        $comparator = $manager->createComparator();
-        $sql = [];
-        foreach ($this->schema()->getTables() as $table) {
-            if (!$manager->tablesExist([$table->getName()])) {
-                $sql = [...$sql, ...$platform->getCreateTableSQL($table)];
-                continue;
-            }
-
-            $diff = $comparator->compareTables($manager->introspectTable($table->getName()), $table);
-            if (!$diff->isEmpty()) {
-                $sql = [...$sql, ...$platform->getAlterTableSQL($diff)];
-            }
-        }
-
-        return $sql;
+        return $this->schema->pendingSql();
     }
 
     /**
@@ -521,12 +443,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
      */
     public function setup(): array
     {
-        $sql = $this->setupSql();
-        foreach ($sql as $statement) {
-            $this->connection->executeStatement($statement);
-        }
-
-        return $sql;
+        return $this->schema->apply();
     }
 
     private function time(\DateTimeImmutable $time): string
@@ -557,6 +474,24 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
     private function nullableString(mixed $value): ?string
     {
         return null === $value ? null : $this->string($value);
+    }
+
+    /**
+     * @param array<string, mixed> $current
+     * @param array<string, mixed> $values
+     */
+    private function sameJob(array $current, array $values): bool
+    {
+        $normalize = function (array $row): array {
+            $parameters = json_decode($this->string($row['parameters'] ?? ''), true);
+            if (\is_array($parameters)) {
+                ksort($parameters);
+            }
+
+            return [...array_map($this->nullableString(...), $row), 'parameters' => $parameters];
+        };
+
+        return $normalize($current) === $normalize($values);
     }
 
     /**

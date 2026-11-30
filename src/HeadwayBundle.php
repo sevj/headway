@@ -36,6 +36,7 @@ use Headway\Dashboard\SuiteLinks;
 use Headway\Dashboard\SuiteLinksExtension;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
+use Headway\Execution\Doctrine\HeadwaySchema;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
 use Headway\Execution\SignallingExecutionStore;
@@ -295,10 +296,17 @@ final class HeadwayBundle extends AbstractBundle
             service(DoctrineStorage::class),
         ]);
 
+        $services->set(HeadwaySchema::class)
+            ->args([
+                service(str_contains($connection, '.') ? $connection : 'doctrine.dbal.'.$connection.'_connection'),
+                $config['table_prefix'],
+            ])
+            ->tag('switchyard.schema');
         $services->set(DoctrineStorage::class)->args([
             service(str_contains($connection, '.') ? $connection : 'doctrine.dbal.'.$connection.'_connection'),
             service('clock'),
             $config['table_prefix'],
+            service(HeadwaySchema::class),
         ]);
         $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
         $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
