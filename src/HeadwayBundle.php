@@ -94,6 +94,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *     job_ids: array<string, string>,
  *     jobs: array<string, PolicyConfig>,
  *     product_tasks: array<string, array{enabled: ?bool, schedule: ?string}>,
+ *     schedule: array<string, array{target: string, schedule: string, parameters: array<string, string|int|bool|null>, timezone: ?string, overlap: ?string, missed: ?string, max_duration: ?int, jitter: ?int, environments: list<string>}>,
  * }
  */
 final class HeadwayBundle extends AbstractBundle
@@ -195,6 +196,33 @@ final class HeadwayBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('schedule')
+                    ->info('Schedulable targets the application schedules in its configuration, keyed by job name: a Fluxx workflow, a command ("fluxx.workflow.wholesale_stock_sync"; see headway:targets). Read-only in the screens; the job id is "config:<name>".')
+                    ->useAttributeAsKey('name')
+                    ->validate()
+                        ->ifTrue(static fn (array $jobs): bool => [] !== array_filter(array_keys($jobs), static fn (int|string $name): bool => 1 !== preg_match('/^[a-z0-9][a-z0-9_.-]{0,99}$/', (string) $name)))
+                        ->thenInvalid('A job name is lower-case letters, digits, "_", "." and "-": %s')
+                    ->end()
+                    ->arrayPrototype()
+                        ->children()
+                            ->scalarNode('target')->isRequired()->cannotBeEmpty()->end()
+                            ->scalarNode('schedule')->info('A cron expression or an interval ("10 minutes").')->isRequired()->cannotBeEmpty()->end()
+                            ->arrayNode('parameters')
+                                ->useAttributeAsKey('name')
+                                ->scalarPrototype()->end()
+                            ->end()
+                            ->scalarNode('timezone')->defaultNull()->end()
+                            ->enumNode('overlap')->values($overlaps)->defaultNull()->end()
+                            ->enumNode('missed')->values($missed)->defaultNull()->end()
+                            ->integerNode('max_duration')->defaultNull()->min(1)->end()
+                            ->integerNode('jitter')->defaultNull()->min(0)->end()
+                            ->arrayNode('environments')
+                                ->info('The kernel environments the job runs in; empty for every one.')
+                                ->scalarPrototype()->end()
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
                 ->arrayNode('jobs')
                     ->info('Policies of single jobs, keyed by job id (see headway:list).')
                     ->useAttributeAsKey('id')
@@ -236,6 +264,17 @@ final class HeadwayBundle extends AbstractBundle
         if (null !== $config['lock_factory']) {
             $services->alias('headway.lock_factory', $config['lock_factory']);
         }
+
+        // A job the configuration schedules carries its policies with it; they join the per-job policies.
+        $configJobs = [];
+        foreach ($config['schedule'] as $name => $job) {
+            $configJobs[$name] = ['target' => $job['target'], 'schedule' => $job['schedule'], 'parameters' => $job['parameters'], 'timezone' => $job['timezone']];
+            $config['jobs'][HeadwaySchedule::CONFIG_PREFIX.$name] = array_merge(
+                $config['jobs'][HeadwaySchedule::CONFIG_PREFIX.$name] ?? [],
+                array_filter(array_intersect_key($job, array_flip(['overlap', 'missed', 'max_duration', 'jitter', 'environments'])), static fn (mixed $value): bool => null !== $value && [] !== $value),
+            );
+        }
+        $container->parameters()->set('headway.config_targets', array_map(static fn (array $job): string => $job['target'], $configJobs));
 
         $services->set(JobDescriber::class)->args([self::PRODUCT_SCHEDULE, $config['job_ids']]);
         $services->set(PolicyResolver::class)->args([
@@ -282,6 +321,7 @@ final class HeadwayBundle extends AbstractBundle
                 tagged_iterator('switchyard.recurring_task_provider'),
                 array_map(static fn (array $task): array => array_filter($task, static fn (mixed $value): bool => null !== $value), $config['product_tasks']),
                 service(TargetJobStoreInterface::class),
+                $configJobs,
             ])
             ->tag('scheduler.schedule_provider', ['name' => self::PRODUCT_SCHEDULE]);
 
@@ -358,6 +398,7 @@ final class HeadwayBundle extends AbstractBundle
             service('clock'),
             service(TargetJobStoreInterface::class),
             service(TargetRegistry::class),
+            param('headway.config_targets'),
         ]);
         $services->set(HomeStatus::class)->args([
             service(Board::class),
@@ -394,6 +435,7 @@ final class HeadwayBundle extends AbstractBundle
             tagged_iterator('switchyard.reference_resolver'),
             service(TargetJobStoreInterface::class),
             service('router'),
+            param('headway.config_targets'),
         ]);
         $services->set(SuiteLinksExtension::class)->args([service(SuiteLinks::class)])->tag('twig.extension');
         $services->set(HeadwayReferenceResolver::class)

@@ -89,7 +89,7 @@ outcome:
 jobs:
     title: Jobs
     crumb: jobs
-    sub: '%count% jobs · %code% in the code · %product% maintenance · %screens% created in Headway · %paused% paused'
+    sub: '%count% jobs · %code% in the code or the configuration · %product% maintenance · %screens% created in Headway · %paused% paused'
     schedule_target: Schedule a target
     figures:
         runs: Runs · 24h
@@ -108,7 +108,7 @@ jobs:
     foot: 'in each group: failing and missed first, then by next run'
     group:
         screens: Created in Headway
-        code: Declared in the code
+        code: Declared in the code or the configuration
         product: The products' maintenance
         failed: a job of this group is failing
         missed: a job of this group missed a run

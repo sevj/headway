@@ -14,6 +14,7 @@ use Headway\Job\Job;
 use Headway\Job\JobCatalog;
 use Headway\Job\PolicyResolver;
 use Headway\Job\TargetRegistry;
+use Headway\Schedule\HeadwaySchedule;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -40,6 +41,8 @@ final readonly class Board
         private ClockInterface $clock,
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
+        /** @var array<string, string> the targets headway.schedule names, keyed by job name */
+        private array $configTargets = [],
     ) {
     }
 
@@ -122,9 +125,12 @@ final readonly class Board
      */
     public function launches(Job $job): string
     {
-        if (str_starts_with($job->id, TargetJob::ID_PREFIX)) {
-            $targetId = $this->targetJobs->targetJob(substr($job->id, \strlen(TargetJob::ID_PREFIX)))?->targetId;
-
+        $targetId = match (true) {
+            str_starts_with($job->id, TargetJob::ID_PREFIX) => $this->targetJobs->targetJob(substr($job->id, \strlen(TargetJob::ID_PREFIX)))?->targetId,
+            str_starts_with($job->id, HeadwaySchedule::CONFIG_PREFIX) => $this->configTargets[substr($job->id, \strlen(HeadwaySchedule::CONFIG_PREFIX))] ?? null,
+            default => false,
+        };
+        if (false !== $targetId) {
             return null === $targetId ? $job->id : ($this->targets->find($targetId)->label ?? $targetId);
         }
 

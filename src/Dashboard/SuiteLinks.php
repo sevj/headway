@@ -7,6 +7,7 @@ namespace Headway\Dashboard;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Job\Job;
+use Headway\Schedule\HeadwaySchedule;
 use Switchyard\Contracts\Reference\ObjectReference;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Kit\Product\ProductInterface;
@@ -35,12 +36,14 @@ final class SuiteLinks
     /**
      * @param iterable<ProductInterface>                 $installed
      * @param iterable<ObjectReferenceResolverInterface> $resolvers
+     * @param array<string, string>                      $configTargets the targets headway.schedule names, keyed by job name
      */
     public function __construct(
         private readonly iterable $installed,
         private readonly iterable $resolvers,
         private readonly TargetJobStoreInterface $targetJobs,
         private readonly UrlGeneratorInterface $urls,
+        private readonly array $configTargets = [],
     ) {
     }
 
@@ -59,6 +62,7 @@ final class SuiteLinks
     {
         $id = match (true) {
             str_starts_with($jobId, 'task:') => strstr(substr($jobId, 5), '.', true) ?: null,
+            str_starts_with($jobId, HeadwaySchedule::CONFIG_PREFIX) => strstr($this->configTargets[substr($jobId, \strlen(HeadwaySchedule::CONFIG_PREFIX))] ?? '', '.', true) ?: null,
             str_starts_with($jobId, TargetJob::ID_PREFIX) => $this->targetProduct(substr($jobId, \strlen(TargetJob::ID_PREFIX))),
             default => null,
         };

@@ -89,7 +89,7 @@ outcome:
 jobs:
     title: Jobs
     crumb: jobs
-    sub: '%count% jobs · %code% dans le code · %product% de maintenance · %screens% créés dans Headway · %paused% en pause'
+    sub: '%count% jobs · %code% dans le code ou la config · %product% de maintenance · %screens% créés dans Headway · %paused% en pause'
     schedule_target: Planifier une cible
     figures:
         runs: Runs · 24 h
@@ -108,7 +108,7 @@ jobs:
     foot: 'dans chaque groupe : échecs et ratés d''abord, puis par prochain run'
     group:
         screens: Créés dans Headway
-        code: Déclarés dans le code
+        code: Déclarés dans le code ou la config
         product: Maintenance des produits
         failed: un job de ce groupe est en échec
         missed: un job de ce groupe a raté un lancement

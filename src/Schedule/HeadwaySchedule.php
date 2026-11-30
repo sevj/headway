@@ -16,21 +16,27 @@ use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
- * Headway's own schedule: its maintenance, the maintenance tasks the installed products declare, and the
- * jobs created on schedulable targets. Taken over like any host schedule, so every run is recorded.
+ * Headway's own schedule: its maintenance, the maintenance tasks the installed products declare, the
+ * targets the configuration schedules (headway.schedule) and the jobs created on schedulable targets in
+ * the screens. Taken over like any host schedule, so every run is recorded.
  *
  * @internal
  */
 final readonly class HeadwaySchedule implements ScheduleProviderInterface, RefreshableScheduleInterface
 {
+    /** The id of a job the configuration declares: "config:wholesale_stock_sync". */
+    public const string CONFIG_PREFIX = 'config:';
+
     /**
-     * @param iterable<RecurringTaskProviderInterface>                  $taskProviders
-     * @param array<string, array{enabled?: ?bool, schedule?: ?string}> $taskOverrides keyed by task id
+     * @param iterable<RecurringTaskProviderInterface>                                                                                   $taskProviders
+     * @param array<string, array{enabled?: ?bool, schedule?: ?string}>                                                                  $taskOverrides keyed by task id
+     * @param array<string, array{target: string, schedule: string, parameters: array<string, string|int|bool|null>, timezone: ?string}> $configJobs    keyed by job name
      */
     public function __construct(
         private iterable $taskProviders = [],
         private array $taskOverrides = [],
         private ?TargetJobStoreInterface $targetJobs = null,
+        private array $configJobs = [],
     ) {
     }
 
@@ -52,6 +58,14 @@ final readonly class HeadwaySchedule implements ScheduleProviderInterface, Refre
                     new NamedMessageProvider('task:'.$task->id, $task->label, new RunCommandMessage($task->command), JobSource::Product),
                 ));
             }
+        }
+
+        foreach ($this->configJobs as $name => $job) {
+            $schedule->add(ScheduleExpression::recurring(
+                $job['schedule'],
+                new NamedMessageProvider(self::CONFIG_PREFIX.$name, $name, new StartTarget($job['target'], $job['parameters']), JobSource::Code),
+                $job['timezone'],
+            ));
         }
 
         foreach ($this->targetJobs?->targetJobs() ?? [] as $job) {
