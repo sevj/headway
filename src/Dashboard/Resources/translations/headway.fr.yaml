@@ -289,31 +289,27 @@ job_new:
         schedule: 'Ce planning n''est ni une expression cron (« 0 6 * * * ») ni un intervalle (« 2 minutes »).'
         name: 'Un nom est fait de minuscules, chiffres, « _ », « . » et « - ».'
 home:
-    title: Headway
-    sub:
-        jobs: '{0} aucun job actif|{1} 1 job actif|]1,Inf[ %count% jobs actifs'
-        paused: '{0} aucun en pause|{1} 1 en pause|]1,Inf[ %count% en pause'
-        scheduler_ok: planificateur actif
-        scheduler_down: planificateur arrêté
-    handle: À traiter
-    all_executions: toutes les exécutions
-    failed_in_a_row: '{1} son dernier lancement a échoué|]1,Inf[ %count% lancements de suite en échec'
-    late: 'le lancement de %at% n''a pas démarré (manqué)'
-    too_long: 'le lancement de %at% a duré trop longtemps'
-    paused_by: 'en pause depuis %at% · par %by%'
-    execution: exécution
-    job: job
-    nothing: Rien à traiter. Tous les jobs tournent comme prévu.
-    figure:
-        runs: Lancements · 24 h
-        failed: En échec · 24 h
-        missed: Manqués · 24 h
-        next: Prochain lancement
-    today: Aujourd'hui
-    other_days: hier, demain
-    upcoming: À venir
-    all_jobs: tous les jobs
-    nothing_planned: Aucun lancement prévu.
+    failing:
+        title: '{1}Un échec.|{2}Deux échecs.|{3}Trois échecs.|{4}Quatre échecs.|{5}Cinq échecs.|]5,Inf[%count% échecs.'
+        since: Depuis %time%.
+        see: Voir les échecs
+    running:
+        title: Ça tourne.
+        since: 'tourne depuis %duration%.'
+        seconds: '%count% s'
+        minutes: '%count% min'
+        hours: '%hours% h %minutes%'
+        others: '{1}Une autre exécution en cours.|]1,Inf[%count% autres exécutions en cours.'
+    calm:
+        title: Tout roule.
+        text: Aucun job en échec.
+        next: 'Prochain lancement :'
+        at: 'à %time%, %until%.'
+        nothing_planned: Aucun lancement prévu.
+    empty:
+        title: Rien de planifié.
+        text: Aucun job déclaré pour l'instant.
+    day: La journée, heure par heure
 alert:
     job_failed: Un lancement de job a échoué
     job_missed: Un lancement de job n'a pas démarré

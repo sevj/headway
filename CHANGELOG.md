@@ -12,20 +12,19 @@ of `README.md` for the definition of the public API.
 
 - Signals for Flagman (with switchyard-contracts): a run that failed (`headway.job.failed`), did not start (`headway.job.missed`) or runs too long (`headway.job.too_long`), by job, whoever records it: the execution store is decorated when the contracts are there. A stopped scheduler already alerts through the suite's health.
 - A job's page shows "Create an alert…" when Flagman is installed and the user may create rules: the rule editor opens on the job's failures (switchyard-kit's `sy_alert_rule_url()`, needs switchyard-kit 1.4: raise the constraint at release).
-- A home page, the entry of Headway (`/switchyard/headway/`, first item of the menu and the product's home route). It holds links only, no actions:
-  - what to handle: jobs whose last runs failed (to the failed execution), a missed or too long run, and paused jobs (to the job);
-  - four figures over 24 hours: runs, failed, missed, and the next launch;
-  - today's timeline, the same as the Today page;
-  - the next launches, with the product and target they start.
+- A home page, the entry of Headway (`/switchyard/headway/`, first item of the menu and the product's home route). It says in one large sentence how Headway is doing, and holds links only, no actions:
+  - when something fails: the jobs whose last run failed (to the failed execution) and the critical checks, such as a scheduler worker gone silent (to the health page), each with its detail and time, and one button to the failures. A missed or too long run and a paused job stay on their screens;
+  - else, when a job runs: which one and for how long;
+  - else, the next launch.
 
-  It refreshes itself with the live indicator.
+  No figures: they stay on the jobs and executions screens. It refreshes itself with the live indicator.
 
 ### Changed
 
 - The screens use switchyard-ui's building blocks instead of their own: `.sy-split`, `.sy-pad`, `.sy-ph .more`, `.sy-strip`, `.sy-bars` (durations), `.sy-inline-form`, `.sy-text-bad`, `.sy-tr .clamp` (an outcome keeps 2 lines in the lists), `.wrap` (a long job id no longer runs under the source chip). Needs switchyard-ui 1.4.
 - Schedule a target shows the parameters of the chosen target only (switchyard-ui `data-show-for`).
 - The timeline's legend names all its marks (frequent jobs' band and next runs, next runs, missed or too long, paused), and its lane names get more room, the whole name in a tooltip; on a phone the name column narrows.
-- The Today page leaves the menu: the home page shows today. It is now **Days** (yesterday, today, tomorrow), reached from the home page's timeline ("yesterday, tomorrow →"); its URL stays `/today`.
+- The Today page leaves the menu. It is now **Days** (yesterday, today, tomorrow), reached from the home page ("The day, hour by hour →"); its URL stays `/today`.
 
 - The jobs and executions lists show the suite's live indicator (switchyard-ui `sy_live()`, needs switchyard-ui 1.4: raise the constraint at release): refreshed every 5 s instead of 10, with the time of the last refresh, a bar up to the next one, and a failed or lost connection said and retried. The jobs page also refreshes its figures. `headway.js` and the `live.*` labels are gone.
 - Jobs: the source column is wide enough for a product's name, and the next run says how long is left ("in 4 min").

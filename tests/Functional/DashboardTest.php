@@ -79,14 +79,15 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('hw-run bad', $today);
 
         $home = $this->page('/switchyard/headway/');
-        self::assertStringContainsString('To handle', $home);
-        self::assertMatchesRegularExpression('#class="hw-handle bad" href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"#', $home, 'a failing job links to its failed execution');
-        self::assertStringContainsString('class="hw-timeline"', $home, 'today, as on the Today page');
-        self::assertStringContainsString('Upcoming', $home);
-        self::assertStringContainsString('href="/switchyard/headway/today?day=-1"', $home, 'the other days, from the home page only');
-        self::assertStringNotContainsString('href="/switchyard/headway/today"', $home, 'no Today item in the menu');
+        self::assertStringContainsString('data-refresh-region="home" class="hw-hello failing"', $home, 'the home page is live');
+        self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"><strong>app:import --source=erp</strong><span class="what">The ERP did not answer within 240 s</span><span class="at">[0-9 -]*14:06</span></a>#', $home, 'a failing job links to its failed execution');
+        self::assertStringContainsString('<strong>Scheduler worker</strong>', $home, 'a critical check is a failure');
+        self::assertStringNotContainsString('headway:detect', $home, 'a missed run is not a failure');
+        self::assertStringContainsString('<a class="sy-btn pri" href="/switchyard/headway/executions?status=failed">See the failures →</a>', $home);
+        self::assertStringContainsString('<p class="hw-hello-more"><a href="/switchyard/headway/today">', $home);
+        self::assertSame(1, substr_count($home, 'href="/switchyard/headway/today"'), 'the day, from the home page only: no Today item in the menu');
         self::assertStringContainsString('href="/switchyard/headway/jobs"', $home, 'the menu writes its links so');
-        self::assertStringContainsString('data-refresh-region="handle"', $home, 'the home page is live');
+        self::assertStringNotContainsString('sy-stat', $home, 'the figures stay on their screens');
         self::assertStringNotContainsString('/run"', $home, 'no action from the home page');
         self::assertStringNotContainsString('/jobs/new', $home);
 
@@ -95,6 +96,37 @@ final class DashboardTest extends WebTestCase
 
         $form = $this->page('/switchyard/headway/jobs/new');
         self::assertStringContainsString('fake.workflow.sync', $form);
+    }
+
+    public function testTheCalmHomePageNamesTheNextLaunch(): void
+    {
+        $this->beat();
+
+        $home = $this->page('/switchyard/headway/');
+        self::assertStringContainsString('class="hw-hello calm"', $home);
+        self::assertStringContainsString('<h1>All good.</h1>', $home);
+        self::assertMatchesRegularExpression('#Next launch: <a href="/switchyard/headway/jobs/[^"]+">[^<]+</a> at [0-9 -]*\d\d:\d\d, in [^.]+\.#', $home);
+    }
+
+    public function testTheHomePageSaysWhatIsRunning(): void
+    {
+        $this->beat();
+        $run = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
+        $this->storage->start($run, 'web-1:42');
+
+        $home = $this->page('/switchyard/headway/');
+        self::assertStringContainsString('class="hw-hello running"', $home);
+        self::assertStringContainsString('<h1>Running.</h1>', $home);
+        self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($run, '#').'">app:import --source=erp</a> has been running for \d+ (s|min)\.#', $home);
+    }
+
+    private function beat(): void
+    {
+        $catalog = self::getContainer()->get(\Headway\Job\JobCatalog::class);
+        \assert($catalog instanceof \Headway\Job\JobCatalog);
+        foreach ($catalog->names() as $schedule) {
+            $this->storage->beat($schedule, 'web-1:7');
+        }
     }
 
     public function testOtherProductsLinkToAnExecutionThroughItsReference(): void

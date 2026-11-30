@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard;
 
+use Headway\Dashboard\Home\HomeStatus;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
@@ -47,6 +48,7 @@ final readonly class DashboardController
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
         private HealthChecks $health,
+        private HomeStatus $home,
         private string $environment = 'prod',
     ) {
     }
@@ -55,14 +57,8 @@ final readonly class DashboardController
     public function home(): Response
     {
         $this->access->require(Access::VIEW);
-        $worker = null;
-        foreach ($this->health->all() as $check) {
-            if ('scheduler_worker' === $check->id) {
-                $worker = $check;
-            }
-        }
 
-        return $this->render('home.html.twig', $this->board->home() + ['worker' => $worker]);
+        return $this->render('home.html.twig', ['status' => $this->home->current()]);
     }
 
     #[Route('/jobs', name: 'headway_jobs', methods: ['GET'])]

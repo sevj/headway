@@ -21,6 +21,7 @@ use Headway\Dashboard\AccessVoter;
 use Headway\Dashboard\Board;
 use Headway\Dashboard\DashboardController;
 use Headway\Dashboard\HeadwayReferenceResolver;
+use Headway\Dashboard\Home\HomeStatus;
 use Headway\Dashboard\Suite\HeadwayActivity;
 use Headway\Dashboard\Suite\HeadwayAlertTypes;
 use Headway\Dashboard\Suite\HeadwayHealth;
@@ -357,6 +358,14 @@ final class HeadwayBundle extends AbstractBundle
             service(TargetJobStoreInterface::class),
             service(TargetRegistry::class),
         ]);
+        $services->set(HomeStatus::class)->args([
+            service(Board::class),
+            service(JobCatalog::class),
+            service(ExecutionStoreInterface::class),
+            service(HealthChecks::class),
+            service('translator'),
+            service('router'),
+        ]);
         $services->set(DashboardController::class)
             ->public()
             ->args([
@@ -372,6 +381,7 @@ final class HeadwayBundle extends AbstractBundle
                 service(TargetJobStoreInterface::class),
                 service(TargetRegistry::class),
                 service(HealthChecks::class),
+                service(HomeStatus::class),
                 '%kernel.environment%',
             ])
             ->tag('controller.service_arguments');
