@@ -48,11 +48,20 @@ final readonly class HomeStatus
             foreach ($this->executions->running() as $execution) {
                 $running[] = ['execution' => $execution, 'job' => $this->catalog->find($execution->jobId)];
             }
+            // A job that runs every few minutes would always be next: the sentence names the next of the others.
+            $frequent = $this->board->frequentJobs();
+            $quiet = [];
             foreach ($rows as $row) {
-                if (!$row['paused'] && null !== $row['next']) {
+                if ($row['paused'] || null === $row['next']) {
+                    continue;
+                }
+                if (\in_array($row['job']->id, $frequent, true)) {
+                    $quiet[] = ['job' => $row['job'], 'at' => $row['next']];
+                } else {
                     $next[] = ['job' => $row['job'], 'at' => $row['next']];
                 }
             }
+            $next = [] === $next ? $quiet : $next;
         }
 
         return HomeStatusView::of($problems, $running, $next, [] !== $rows, $now);
