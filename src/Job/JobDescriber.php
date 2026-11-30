@@ -20,12 +20,12 @@ use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 final readonly class JobDescriber
 {
     /**
-     * Headway's own tasks, named like the products' ones ("Flagman · evaluate") instead of by their command.
+     * Headway's own tasks, named like the products' ones ("Prune old runs") instead of by their command.
      * Their job id stays "command:…", so their history does not move.
      */
     private const array OWN_TASKS = [
-        'headway:detect' => 'Headway · follow the runs',
-        'headway:prune' => 'Headway · prune the history',
+        'headway:detect' => 'Follow the runs',
+        'headway:prune' => 'Prune the history',
     ];
 
     /**

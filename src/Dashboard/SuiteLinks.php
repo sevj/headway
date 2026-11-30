@@ -23,6 +23,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  */
 final class SuiteLinks
 {
+    /** The kit's default order of the suite's products. */
+    private const array SUITE_ORDER = ['tollbooth', 'fluxx', 'signalbox', 'headway', 'flagman'];
+
     /**
      * @var array<string, Product|null>
      */
@@ -113,6 +116,28 @@ final class SuiteLinks
         }
 
         return $this->products[$id] = ['id' => $id, 'name' => $id, 'mark' => null, 'markup' => false, 'url' => null];
+    }
+
+    /**
+     * Where a product comes in the suite's order (switchyard.products_order of the kit, tollbooth first), for
+     * the screens that list products; a product the order does not name comes after, in install order.
+     */
+    public function rank(string $id): int
+    {
+        $known = array_search($id, self::SUITE_ORDER, true);
+        if (false !== $known) {
+            return $known;
+        }
+
+        $index = 0;
+        foreach ($this->installed as $product) {
+            if ($product->id() === $id) {
+                return \count(self::SUITE_ORDER) + $index;
+            }
+            ++$index;
+        }
+
+        return \count(self::SUITE_ORDER) + $index;
     }
 
     private function targetProduct(string $name): ?string

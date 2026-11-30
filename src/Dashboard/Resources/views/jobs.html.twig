@@ -25,11 +25,11 @@
 {# One panel per group. The <details> stays outside the live regions, so a group one opened stays open
    when the page refreshes; only its title line and its rows are replaced. #}
 {% for group in groups %}
-{% set key = group.product ? group.source ~ '-' ~ group.product.id : group.source %}
-{% if group.product and (loop.first or groups[loop.index0 - 1].source != 'product') %}<h2 class="hw-group-title">{{ 'jobs.group.product'|trans }}</h2>{% endif %}
+{% set key = group.source ~ '-' ~ (group.product ? group.product.id : 'app') %}
+{% if loop.first or groups[loop.index0 - 1].source != group.source %}<h2 class="hw-group-title">{{ ('jobs.group.' ~ group.source)|trans }}</h2>{% endif %}
 <details class="sy-panel hw-group"{% if group.open %} open{% endif %}>
 <summary data-refresh-region="head-{{ key }}">
-{% if group.product %}{{ hw.mark(group.product) }}<strong>{{ group.product.name }}</strong>{% else %}<strong>{{ ('jobs.group.' ~ group.source)|trans }}</strong>{% endif %}
+{% if group.product %}{{ hw.mark(group.product) }}<strong>{{ group.product.name }}</strong>{% else %}<strong>{{ 'jobs.group.application'|trans }}</strong>{% endif %}
 <span class="hw-group-count">{{ group.rows|length }}</span>
 {% if group.attention == 2 %}<span class="sy-dot bad" title="{{ 'jobs.group.failed'|trans }}"></span>{% elseif group.attention == 1 %}<span class="sy-dot warning" title="{{ 'jobs.group.missed'|trans }}"></span>{% endif %}
 </summary>

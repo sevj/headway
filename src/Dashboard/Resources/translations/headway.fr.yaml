@@ -110,6 +110,7 @@ jobs:
         screens: Créés dans Headway
         code: Déclarés dans le code ou la config
         product: Maintenance des produits
+        application: L'application
         failed: un job de ce groupe est en échec
         missed: un job de ce groupe a raté un lancement
 job:

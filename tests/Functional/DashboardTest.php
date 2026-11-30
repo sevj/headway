@@ -82,7 +82,7 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('data-refresh-region="home" class="hw-hello failing"', $home, 'the home page is live');
         self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"><strong>app:import --source=erp</strong><span class="what">The ERP did not answer within 240 s</span><span class="at">[0-9 -]*14:06</span></a>#', $home, 'a failing job links to its failed execution');
         self::assertStringContainsString('<strong>Scheduler worker</strong>', $home, 'a critical check is a failure');
-        self::assertStringNotContainsString('Headway · follow the runs', $home, 'a missed run is not a failure');
+        self::assertStringNotContainsString('Follow the runs', $home, 'a missed run is not a failure');
         self::assertStringContainsString('<a class="sy-btn pri" href="/switchyard/headway/executions?status=failed">See the failures →</a>', $home);
         self::assertStringContainsString('<p class="hw-hello-more"><a href="/switchyard/headway/today">', $home);
         self::assertSame(1, substr_count($home, 'href="/switchyard/headway/today"'), 'the day, from the home page only: no Today item in the menu');

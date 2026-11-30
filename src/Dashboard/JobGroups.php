@@ -7,9 +7,10 @@ namespace Headway\Dashboard;
 use Headway\Job\JobSource;
 
 /**
- * The jobs screen in groups, by where a job comes from: the jobs created in Headway first, then the ones
- * declared in the code, then the products' maintenance, one group per product. Maintenance is folded unless
- * one of its jobs needs someone.
+ * The jobs screen in groups. First by where a job comes from: created in Headway, declared in the code or
+ * the configuration, then the products' maintenance. Then, inside each, by the product the job works on:
+ * the product it launches (a Fluxx workflow), the product whose maintenance it is, or the application itself
+ * (one of its commands). Maintenance is folded unless one of its jobs needs someone.
  *
  * @phpstan-import-type JobRow from Board
  * @phpstan-import-type Product from SuiteLinks
@@ -19,6 +20,9 @@ use Headway\Job\JobSource;
 final readonly class JobGroups
 {
     private const array ORDER = [JobSource::Screens, JobSource::Code, JobSource::Product];
+
+    /** The key of the jobs that run the application's own code, after the products. */
+    private const string APPLICATION = '~app';
 
     public function __construct(
         private SuiteLinks $links,
@@ -32,24 +36,21 @@ final readonly class JobGroups
      */
     public function of(array $rows): array
     {
+        /** @var array<string, array<string, list<JobRow>>> $buckets */
         $buckets = [];
         foreach ($rows as $row) {
-            $source = $row['job']->source;
-            $key = JobSource::Product === $source ? $source->value.':'.self::productId($row['job']->id) : $source->value;
-            $buckets[$key][] = $row;
+            $buckets[$row['job']->source->value][$this->productKey($row)][] = $row;
         }
 
         $groups = [];
         foreach (self::ORDER as $source) {
-            $keys = array_filter(array_keys($buckets), static fn (string $key): bool => $key === $source->value || str_starts_with($key, $source->value.':'));
-            sort($keys);
-            foreach ($keys as $key) {
-                $groupRows = $buckets[$key];
-                $attention = max(array_map(static fn (array $row): int => $row['attention'], $groupRows));
-                $product = JobSource::Product === $source ? $this->links->product(substr($key, \strlen($source->value) + 1)) : null;
+            $byProduct = $buckets[$source->value] ?? [];
+            uksort($byProduct, fn (string $a, string $b): int => $this->rank($a) <=> $this->rank($b) ?: strcmp($a, $b));
+            foreach ($byProduct as $key => $groupRows) {
+                $attention = max(0, ...array_map(static fn (array $row): int => $row['attention'], $groupRows));
                 $groups[] = [
                     'source' => $source->value,
-                    'product' => $product,
+                    'product' => self::APPLICATION === $key ? null : $this->links->product($key),
                     'rows' => $groupRows,
                     'attention' => $attention,
                     'open' => JobSource::Product !== $source || $attention > 0,
@@ -60,16 +61,25 @@ final readonly class JobGroups
         return $groups;
     }
 
-    /** The product a maintenance job belongs to: "task:fluxx.prune_runs" is Fluxx's, the rest Headway's own. */
-    private static function productId(string $jobId): string
+    /**
+     * @param JobRow $row
+     */
+    private function productKey(array $row): string
     {
-        if (str_starts_with($jobId, 'task:')) {
-            $product = strstr(substr($jobId, 5), '.', true);
-            if (false !== $product && '' !== $product) {
-                return $product;
-            }
+        $id = $row['job']->id;
+        if (JobSource::Product === $row['job']->source) {
+            // "task:fluxx.prune_runs" is Fluxx's maintenance; Headway's own tasks are "command:headway:…".
+            $product = str_starts_with($id, 'task:') ? strstr(substr($id, 5), '.', true) : false;
+
+            return false === $product || '' === $product ? 'headway' : $product;
         }
 
-        return 'headway';
+        return $this->links->productOfJobId($id)['id'] ?? self::APPLICATION;
+    }
+
+    /** The suite's order of the installed products, then the application. */
+    private function rank(string $key): int
+    {
+        return self::APPLICATION === $key ? \PHP_INT_MAX : $this->links->rank($key);
     }
 }

@@ -110,6 +110,7 @@ jobs:
         screens: Created in Headway
         code: Declared in the code or the configuration
         product: The products' maintenance
+        application: The application
         failed: a job of this group is failing
         missed: a job of this group missed a run
 job:
