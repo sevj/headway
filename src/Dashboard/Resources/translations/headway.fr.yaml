@@ -23,10 +23,10 @@ search:
     jobs: Jobs
     placeholder: Filtrer par nom, commande ou cible
 source:
-    from_product: 'de %product%'
-    code: code
-    product: produit
-    screens: écrans
+    from_product: 'maintenance de %product%'
+    code: dans le code
+    product: maintenance
+    screens: créé dans Headway
 trigger:
     schedule: planning
     manual: manuel
@@ -94,7 +94,7 @@ outcome:
 jobs:
     title: Jobs
     crumb: jobs
-    sub: '%count% jobs · %code% du code · %product% des produits · %screens% des écrans · %paused% en pause'
+    sub: '%count% jobs · %code% dans le code · %product% de maintenance · %screens% créés dans Headway · %paused% en pause'
     schedule_target: Planifier une cible
     figures:
         runs: Runs · 24 h
@@ -103,7 +103,7 @@ jobs:
         next: Prochain run
     col:
         job: Job · à traiter d'abord
-        source: Source
+        source: Origine
         schedule: Planning
         next: Prochain run
         last: Dernier run
@@ -119,9 +119,9 @@ job:
     every_environment: tous
     not_here: 'pas en %environment%'
     from:
-        code: 'du code · planning %schedule%'
+        code: 'déclaré dans le code · planning %schedule%'
         product: 'tâche de maintenance d''un produit · %schedule%'
-        screens: 'créé sur une cible planifiable · %schedule%'
+        screens: 'créé dans Headway · %schedule%'
     created_by: 'créé par %who% le %when%'
     run_now: Lancer maintenant
     pause: Mettre en pause
