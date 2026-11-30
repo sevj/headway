@@ -8,6 +8,8 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
 ### Added
 - One run of a job at a time, through a lock kept in the database (`headway_lock`, created by `switchyard:setup`)
   that names the execution and the worker holding it, as Fluxx does. A lock left by a worker that stopped mid-job
