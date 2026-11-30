@@ -8,6 +8,14 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Added
+- An execution's page shows what it started in the other Switchyard products: the Fluxx run a job launched, the calls
+  it made through Signalbox, the alerts Flagman raised about it. It is switchyard-kit's "Started" block
+  (`sy_caused()`), asked about `headway:execution:<id>`; nothing shows when nothing was started.
+
+### Upgrade notes
+- Needs switchyard-kit 1.5.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
