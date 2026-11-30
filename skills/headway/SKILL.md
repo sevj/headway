@@ -31,7 +31,7 @@ use Symfony\Component\Scheduler\Attribute\AsCronTask;
 final class ImportPricesCommand extends Command { /* … */ }
 ```
 
-`#[AsPeriodicTask(frequency: '15 minutes')]` for an interval. On a service rather than a command: `#[AsCronTask('*/5 * * * *', method: 'refresh')]` on the class. The job's id comes from what it runs (`command:app:import-prices --source=erp`, `service:<service id>::refresh`): `headway:list` shows it, and policies are keyed by it.
+The hour of a cron expression is read in PHP's default time zone (UTC on most servers): give the attribute its zone, `#[AsCronTask('0 3 * * *', timezone: 'Europe/Paris')]`. `#[AsPeriodicTask(frequency: '15 minutes')]` for an interval. On a service rather than a command: `#[AsCronTask('*/5 * * * *', method: 'refresh')]` on the class. The job's id comes from what it runs (`command:app:import-prices --source=erp`, `service:<service id>::refresh`): `headway:list` shows it, and policies are keyed by it.
 
 **2. The developer, in configuration, for a target** (a Fluxx workflow, a marked command): `headway.schedule`, read-only on the screens.
 
@@ -100,7 +100,7 @@ bin/console headway:pause <job>          # its scheduled runs are skipped until 
 bin/console headway:health               # exit code 1 when a check is critical
 ```
 
-After adding a job, check that `headway:list` shows it with the expected next run, then wait for one scheduled run, or use `headway:run`, and read its status in `headway:list` or on `/switchyard/headway`. A running scheduler worker picks up a new or changed job within seconds; a job added in code or configuration needs the workers restarted (they run the code they started with).
+After adding a job, check that `headway:list` shows it with the expected next run (`headway:next` gives the times in the job's zone; *last run* is shown in UTC), then run it with `headway:run` and read its status in `headway:list` or on `/switchyard/headway`. `headway:run` records a `manual` run: it proves the job works, not that the schedule fires. To see the scheduler start it without waiting for 3 a.m., on a development machine set the schedule to `* * * * *` for a minute, watch an execution with the trigger `schedule` appear, and set it back. A running scheduler worker picks up a new or changed job within seconds; a job added in code or configuration needs the workers restarted (they run the code they started with).
 
 When a job did not run or failed, read `/switchyard/headway` (the job's page has its executions with output and error), then:
 
@@ -117,5 +117,6 @@ When a job did not run or failed, read `/switchyard/headway` (the job's page has
 
 - **Two scheduler workers** reading the same schedule, without a shared lock: every run is sent twice. Run exactly one, and share the lock store.
 - **Heavy work in the scheduler worker.** It must only decide; the work happens in the job worker. Do not consume `headway_jobs` and `scheduler_headway` in the same process when jobs are long.
-- **Cron expressions in UTC by accident.** They are read in the job's `timezone`, else PHP's default: set it when the hour matters.
+- **Cron expressions in UTC by accident.** They are read in the job's zone (`timezone:` on `#[AsCronTask]`, `timezone` in `headway.schedule`), else PHP's default: set it when the hour matters. `headway.jobs` policies have no zone.
+- **A local lock store.** The `symfony/lock` recipe writes `LOCK_DSN=flock`, local to one machine: with several servers set it to the shared Redis (`LOCK_DSN=redis://…`).
 - **Changing a job's arguments** without `job_ids`: the history and the policies keyed by the old id are lost.
