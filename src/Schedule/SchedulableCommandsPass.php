@@ -63,7 +63,7 @@ final class SchedulableCommandsPass implements CompilerPassInterface
                 ];
             }
 
-            $commands[] = ['name' => $name, 'label' => $schedulable->label ?? $name, 'description' => $schedulable->description, 'options' => $options];
+            $commands[] = ['class' => $reflection->getName(), 'name' => $name, 'label' => $schedulable->label ?? $name, 'description' => $schedulable->description, 'options' => $options];
         }
 
         $container->getDefinition(HostCommandTargets::class)->setArgument(0, $commands);

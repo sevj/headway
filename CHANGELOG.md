@@ -9,6 +9,12 @@ of `README.md` for the definition of the public API.
 ## [Unreleased]
 
 ### Added
+- The suite's links (switchyard-contracts' experimental `Link`, drawn by switchyard-kit's yard plan): each job
+  declares that it schedules its target, whether it comes from `headway.schedule` (`config:…`), the screens
+  (`screen:…`) or a product's tasks (`task:<product>.…`, drawn as that product's maintenance). A job on one of the
+  application's commands has no target of its own: a `#[Link]` on the command starts from the jobs that run it.
+  Headway tells what went through from its executions, and a run recorded as a cause by another product
+  (`headway:execution:<id>`, a Signalbox call made by a command) counts for its job.
 
 - Signals for Flagman (with switchyard-contracts): a run that failed (`headway.job.failed`), did not start (`headway.job.missed`) or runs too long (`headway.job.too_long`), by job, whoever records it: the execution store is decorated when the contracts are there. A stopped scheduler already alerts through the suite's health.
 - A job's page shows "Create an alert…" when Flagman is installed and the user may create rules: the rule editor opens on the job's failures (switchyard-kit's `sy_alert_rule_url()`, needs switchyard-kit 1.4: raise the constraint at release).
@@ -21,6 +27,7 @@ of `README.md` for the definition of the public API.
 
 ### Changed
 
+- The Health page is gone, and so is its menu item: Headway's health is its block of the Switchyard suite's general page (`/switchyard#headway`, switchyard-kit's `ProductHealthDetailsProviderInterface`), where `/health` leads with a 301. The block shows the next launch in its head, the checks (failed and missed runs lead to the executions screen, paused jobs to the jobs), and how many jobs there are and how many are paused. The home page's critical checks lead to the block. `headway:health` stays.
 - The screens use switchyard-ui's building blocks instead of their own: `.sy-split`, `.sy-pad`, `.sy-ph .more`, `.sy-strip`, `.sy-bars` (durations), `.sy-inline-form`, `.sy-text-bad`, `.sy-tr .clamp` (an outcome keeps 2 lines in the lists), `.wrap` (a long job id no longer runs under the source chip). Needs switchyard-ui 1.4.
 - Schedule a target shows the parameters of the chosen target only (switchyard-ui `data-show-for`).
 - The timeline's legend names all its marks (frequent jobs' band and next runs, next runs, missed or too long, paused), and its lane names get more room, the whole name in a tooltip; on a phone the name column narrows.

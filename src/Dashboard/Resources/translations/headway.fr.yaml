@@ -8,7 +8,6 @@ nav:
     home: Accueil
     jobs: Jobs
     executions: Exécutions
-    health: Santé
 summary:
     runs: 'Runs 24 h'
     failed: 'Échecs 24 h'
@@ -227,9 +226,12 @@ today:
     empty: Rien n'a tourné ni ne tourne ce jour-là.
     foot: 'jobs toutes les 15 min ou plus souvent : leurs prochains runs en pointillé ; toutes les 5 min ou plus souvent : leurs succès en bande, leurs échecs restent des barres'
 health:
-    title: Santé
-    crumb: santé
-    sub: '%count% checks · %warnings% alertes · %criticals% critiques'
+    headline:
+        next: 'prochain lancement %time%'
+        nothing_planned: rien de prévu
+    fact:
+        jobs: jobs
+        paused: en pause
     check:
         scheduler_worker: worker scheduler
         job_transport: transport des jobs
