@@ -42,14 +42,15 @@ docker compose run --rm php composer cs-fix
   | --- | --- |
   | `Attribute` | `#[AsSchedulableCommand]`: a host command operators may schedule from the screens |
   | `Job` | Job descriptions, stable ids (`JobDescriber`), policies, the catalogue of the schedules as declared |
-  | `Execution` | Execution records, statuses, storage (`Doctrine\DoctrineStorage`, DBAL only), detection of missed and too-long runs |
-  | `Runtime` | `RunJob` and its handler: overlap lock, running the task's messages, recording the outcome |
+  | `Execution` | Execution records, statuses, storage (`Doctrine\DoctrineStorage`, DBAL only), the job locks (`JobLocks`), detection of missed and too-long runs |
+  | `Runtime` | `RunJob` and its handler: taking the job lock, running the task's messages, recording the outcome; `WorkerRegistration` records each worker as it starts |
   | `Schedule` | Taking over the Symfony schedules (`DecorateSchedulesPass`, `HostScheduleDecorator`), the `Planner` that runs in the scheduler worker, Headway's own schedule, the heartbeat |
   | `Dashboard` | Screens and the suite's providers |
   | `Health` | Health checks |
   | `Command` | Console commands |
 
 - The scheduler worker only decides what is due: it sends a `RunJob` message, wrapped in Messenger's `RedispatchMessage`, to the job transport (`headway_jobs`). The job worker runs the work and records the execution. A message yielded by a schedule is handled inside the scheduler worker unless it is redispatched, since it carries a `ReceivedStamp` and Messenger routing does not apply.
+- A job's lock lives in the database (`headway_lock`), naming its execution and worker, so it can be taken back: when its execution has ended, when a newer worker started with the same host and pid (`headway_worker`, filled at `WorkerStartedEvent`), or when it expired. `headway:detect` does this every minute, and an operator can release a lock from the job's page. The scheduler's own lock still uses Symfony Lock.
 - Host schedules are read by decorating their providers: the host's `#[AsCronTask]` and schedule providers are not changed.
 - Symfony 8.2 moved the Scheduler into its own `SchedulerBundle` (pass at priority 8) and unwraps `RedispatchMessage` into a `TransportNamesStamp` in the transport; `DecorateSchedulesPass` runs at -16 so it comes after it in both 7.4 and 8.x.
 - Other products reach Headway only through switchyard-contracts' `Schedule` interfaces (recurring tasks, schedulable targets).
