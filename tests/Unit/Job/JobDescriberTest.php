@@ -39,6 +39,8 @@ final class JobDescriberTest extends TestCase
         $job = (new JobDescriber())->describe('headway', RecurringMessage::cron('* * * * *', new RunCommandMessage('headway:detect')));
 
         self::assertSame(JobSource::Product, $job->source);
+        self::assertSame('command:headway:detect', $job->id, 'the id stays, so the history does not move');
+        self::assertSame('Headway · follow the runs', $job->label, 'named like the tasks of the products');
     }
 
     public function testNextRuns(): void

@@ -20,6 +20,15 @@ use Symfony\Component\Scheduler\Trigger\StaticMessageProvider;
 final readonly class JobDescriber
 {
     /**
+     * Headway's own tasks, named like the products' ones ("Flagman · evaluate") instead of by their command.
+     * Their job id stays "command:…", so their history does not move.
+     */
+    private const array OWN_TASKS = [
+        'headway:detect' => 'Headway · follow the runs',
+        'headway:prune' => 'Headway · prune the history',
+    ];
+
+    /**
      * @param array<string, string> $aliases job ids the application pins, keyed by the id Headway would give
      */
     public function __construct(
@@ -59,7 +68,7 @@ final readonly class JobDescriber
         }
 
         [$id, $label] = match (true) {
-            $first instanceof RunCommandMessage => ['command:'.$first->input, $first->input],
+            $first instanceof RunCommandMessage => ['command:'.$first->input, self::OWN_TASKS[$first->input] ?? $first->input],
             $first instanceof ServiceCallMessage => ['service:'.$first->getServiceId().'::'.$first->getMethod(), $first->getServiceId().'::'.$first->getMethod()],
             default => ['message:'.get_debug_type($first).':'.$provider->getId(), get_debug_type($first)],
         };
