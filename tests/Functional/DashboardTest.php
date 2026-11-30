@@ -153,7 +153,7 @@ final class DashboardTest extends WebTestCase
 
         $jobs = $this->page('/switchyard/headway/jobs');
         self::assertMatchesRegularExpression('/hw-job"><span class="hw-mark-icon" aria-hidden="true"><svg class="fake-mark".*?Prune/s', $jobs, 'the product task carries the product mark');
-        self::assertMatchesRegularExpression('/sy-chip hw-product".*?fake-mark.*?Fake/s', $jobs, 'and the product chip in the source column');
+        self::assertMatchesRegularExpression('/<summary data-refresh-region="head-product-fake">.*?fake-mark.*?<strong>Fake/s', $jobs, 'and its maintenance group carries the product mark and name');
         self::assertDoesNotMatchRegularExpression('/fake-mark[^\n]*app:import/', $jobs, 'a job of the application has no product mark');
 
         foreach (['/switchyard/headway/jobs/screen:sync_2min', '/switchyard/headway/executions', '/switchyard/headway/executions/'.$run, '/switchyard/headway/today'] as $url) {
@@ -267,7 +267,7 @@ final class DashboardTest extends WebTestCase
         $jobs = $this->page('/switchyard/headway/jobs');
         self::assertStringContainsString('data-refresh="standard"', $jobs);
         self::assertStringContainsString('data-refresh-region="stats"', $jobs);
-        self::assertStringContainsString('data-refresh-region="rows"', $jobs);
+        self::assertStringContainsString('data-refresh-region="rows-', $jobs, 'each group refreshes its own rows');
         $executions = $this->page('/switchyard/headway/executions');
         self::assertStringContainsString('data-refresh="standard"', $executions);
         self::assertStringContainsString('data-refresh-region="rows"', $executions);

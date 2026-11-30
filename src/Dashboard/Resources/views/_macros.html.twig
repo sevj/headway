@@ -7,12 +7,6 @@
 <span class="sy-strip" role="img" aria-label="{{ 'jobs.strip_label'|trans({'%count%': tones|length}, 'headway') }}">{% for tone in tones %}<i class="{{ tone }}"></i>{% endfor %}</span>
 {% endapply %}{% endmacro %}
 
-{% macro source(job) %}{% import _self as hwm %}{% apply spaceless %}
-{% set product = headway_product_of(job.id) %}
-{% if product %}<span class="sy-chip hw-product" title="{{ ('source.from_product'|trans({'%product%': product.name}, 'headway')) }}">{{ hwm.mark(product) }}{{ product.name }}<small>{{ ('source.' ~ job.source.value)|trans({}, 'headway') }}</small></span>
-{% else %}<span class="sy-chip">{{ ('source.' ~ job.source.value)|trans({}, 'headway') }}</span>{% endif %}
-{% endapply %}{% endmacro %}
-
 {% macro mark(product) %}{% if product.mark %}<span class="hw-mark-icon" aria-hidden="true">{% if product.markup %}{{ product.mark|raw }}{% else %}{{ include(product.mark) }}{% endif %}</span>{% endif %}{% endmacro %}
 
 {% macro product(product, link = true) %}{% import _self as hwm %}{% apply spaceless %}

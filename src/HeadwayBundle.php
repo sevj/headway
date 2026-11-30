@@ -22,6 +22,7 @@ use Headway\Dashboard\Board;
 use Headway\Dashboard\DashboardController;
 use Headway\Dashboard\HeadwayReferenceResolver;
 use Headway\Dashboard\Home\HomeStatus;
+use Headway\Dashboard\JobGroups;
 use Headway\Dashboard\Suite\HeadwayActivity;
 use Headway\Dashboard\Suite\HeadwayAlertTypes;
 use Headway\Dashboard\Suite\HeadwayHealth;
@@ -382,9 +383,11 @@ final class HeadwayBundle extends AbstractBundle
                 service(TargetRegistry::class),
                 service(HealthChecks::class),
                 service(HomeStatus::class),
+                service(JobGroups::class),
                 '%kernel.environment%',
             ])
             ->tag('controller.service_arguments');
+        $services->set(JobGroups::class)->args([service(SuiteLinks::class)]);
         $services->set(HeadwayProduct::class)->tag('switchyard.product');
         $services->set(SuiteLinks::class)->args([
             tagged_iterator('switchyard.product'),

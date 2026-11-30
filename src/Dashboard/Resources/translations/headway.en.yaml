@@ -22,11 +22,6 @@ activity:
 search:
     jobs: Jobs
     placeholder: Filter by name, command or target
-source:
-    from_product: '%product% maintenance'
-    code: in the code
-    product: maintenance
-    screens: created in Headway
 trigger:
     schedule: schedule
     manual: manual
@@ -103,7 +98,6 @@ jobs:
         next: Next run
     col:
         job: Job · attention first
-        source: Origin
         schedule: Schedule
         next: Next run
         last: Last run
@@ -111,7 +105,13 @@ jobs:
     strip_label: 'the last %count% runs'
     never: never ran
     empty: 'No job yet: no Symfony schedule declares a task Headway reads, no product declares maintenance tasks, and no target was scheduled.'
-    foot: failing and missed first, then by next run
+    foot: 'in each group: failing and missed first, then by next run'
+    group:
+        screens: Created in Headway
+        code: Declared in the code
+        product: The products' maintenance
+        failed: a job of this group is failing
+        missed: a job of this group missed a run
 job:
     jitter: Jitter
     jitter_value: 'up to %seconds% s'

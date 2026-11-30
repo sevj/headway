@@ -22,11 +22,6 @@ activity:
 search:
     jobs: Jobs
     placeholder: Filtrer par nom, commande ou cible
-source:
-    from_product: 'maintenance de %product%'
-    code: dans le code
-    product: maintenance
-    screens: créé dans Headway
 trigger:
     schedule: planning
     manual: manuel
@@ -103,7 +98,6 @@ jobs:
         next: Prochain run
     col:
         job: Job · à traiter d'abord
-        source: Origine
         schedule: Planning
         next: Prochain run
         last: Dernier run
@@ -111,7 +105,13 @@ jobs:
     strip_label: 'les %count% derniers runs'
     never: jamais lancé
     empty: 'Aucun job : aucun planning Symfony ne déclare de tâche que Headway lit, aucun produit ne déclare de tâche de maintenance, et aucune cible n''est planifiée.'
-    foot: échecs et ratés d'abord, puis par prochain run
+    foot: 'dans chaque groupe : échecs et ratés d''abord, puis par prochain run'
+    group:
+        screens: Créés dans Headway
+        code: Déclarés dans le code
+        product: Maintenance des produits
+        failed: un job de ce groupe est en échec
+        missed: un job de ce groupe a raté un lancement
 job:
     jitter: Décalage aléatoire
     jitter_value: 'jusqu''à %seconds% s'

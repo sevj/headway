@@ -49,6 +49,7 @@ final readonly class DashboardController
         private TargetRegistry $targets,
         private HealthChecks $health,
         private HomeStatus $home,
+        private JobGroups $groups,
         private string $environment = 'prod',
     ) {
     }
@@ -66,7 +67,9 @@ final readonly class DashboardController
     {
         $this->access->require(Access::VIEW);
 
-        return $this->render('jobs.html.twig', ['rows' => $this->board->jobs(), 'figures' => $this->board->figures(), 'can_admin' => $this->access->can(Access::ADMIN)]);
+        $rows = $this->board->jobs();
+
+        return $this->render('jobs.html.twig', ['rows' => $rows, 'groups' => $this->groups->of($rows), 'figures' => $this->board->figures(), 'can_admin' => $this->access->can(Access::ADMIN)]);
     }
 
     #[Route('/jobs/new', name: 'headway_job_new', methods: ['GET'])]

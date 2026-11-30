@@ -21,7 +21,7 @@ use Psr\Clock\ClockInterface;
  *
  * @internal
  *
- * @phpstan-type JobRow array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, left: ?int, last: ?Execution, strip: list<string>, paused: bool, pausedBy: ?array{paused_at: \DateTimeImmutable, paused_by: string}, attention: int, finished: ?Execution, failedInARow: int}
+ * @phpstan-type JobRow array{job: Job, launches: string, words: array{key: string, params: array<string, string|int>, expression: string}, next: ?\DateTimeImmutable, left: ?int, last: ?Execution, strip: list<string>, paused: bool, pausedBy: ?array{paused_at: \DateTimeImmutable, paused_by: string}, attention: int, finished: ?Execution, failedInARow: int}
  * @phpstan-type Lane array{job: Job, words: array{key: string, params: array<string, string|int>, expression: string}, frequent: bool, runs: list<array{at: float, width: float, tone: string, title: string}>, marks: list<float>, band: ?array{from: float, width: float, tone: string}, future: ?array{from: float, width: float}, paused: bool, attention: bool}
  */
 final readonly class Board
@@ -83,6 +83,7 @@ final readonly class Board
             }
             $rows[] = [
                 'job' => $job,
+                'launches' => $this->launches($job),
                 'words' => ScheduleWords::of($job->trigger),
                 'next' => $next = $job->nextRuns($now, 1)[0] ?? null,
                 'left' => null === $next ? null : $next->getTimestamp() - $now->getTimestamp(),
@@ -113,6 +114,23 @@ final readonly class Board
             'failed' => $counts[ExecutionStatus::Failed->value] ?? 0,
             'missed' => $counts[ExecutionStatus::Missed->value] ?? 0,
         ];
+    }
+
+    /**
+     * What a job launches, for the line under its name: the target's label for a job created in Headway,
+     * else the task or command, without the job id's prefix.
+     */
+    public function launches(Job $job): string
+    {
+        if (str_starts_with($job->id, TargetJob::ID_PREFIX)) {
+            $targetId = $this->targetJobs->targetJob(substr($job->id, \strlen(TargetJob::ID_PREFIX)))?->targetId;
+
+            return null === $targetId ? $job->id : ($this->targets->find($targetId)->label ?? $targetId);
+        }
+
+        $colon = strpos($job->id, ':');
+
+        return false === $colon ? $job->id : substr($job->id, $colon + 1);
     }
 
     /**
