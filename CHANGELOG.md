@@ -8,6 +8,19 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Added
+- Each execution is the subject of its line on the suite's activity page (switchyard-kit 1.6), so what it started
+  shows its own line, with what that caused.
+
+### Changed
+- Another product's object (what an execution started, the run whose failure a note tells) shows with its
+  product's mark and its label alone, no longer repeating the product's name; an object no product resolves shows
+  its type and id instead of its raw reference.
+- The sentences that name a product (Fluxx exposing its workflows) show the product's mark.
+
+### Upgrade notes
+- Requires switchyard-kit 1.6, switchyard-ui 1.7 and switchyard-contracts 1.6.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added

@@ -91,11 +91,11 @@ final class SuiteLinks
 
         foreach ($this->resolvers as $resolver) {
             if (null !== $resolved = $resolver->resolve($parsed)) {
-                return ['label' => $resolved->label, 'url' => $resolved->url, 'product' => $this->product($parsed->product)];
+                return ['label' => self::label($parsed, $resolved->label), 'url' => $resolved->url, 'product' => $this->product($parsed->product)];
             }
         }
 
-        return ['label' => $reference, 'url' => null, 'product' => $this->product($parsed->product)];
+        return ['label' => $parsed->type.' '.$parsed->id, 'url' => null, 'product' => $this->product($parsed->product)];
     }
 
     /**
@@ -148,5 +148,16 @@ final class SuiteLinks
         }
 
         return $this->targetProducts[$name];
+    }
+
+    /**
+     * A resolver's label without the product's name (and the object's type) in front, since its mark is drawn
+     * next to it: "fluxx run 412 · orders_import" → "412 · orders_import". The label as given when nothing is left.
+     */
+    private static function label(ObjectReference $reference, string $label): string
+    {
+        $stripped = preg_replace('/^'.preg_quote($reference->product, '/').'\s*(·\s*)?('.preg_quote($reference->type, '/').'\s+)?/iu', '', $label) ?? $label;
+
+        return '' === trim($stripped) ? $label : $stripped;
     }
 }

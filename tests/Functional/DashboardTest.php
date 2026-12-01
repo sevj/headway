@@ -161,7 +161,7 @@ final class DashboardTest extends WebTestCase
         foreach (['/switchyard/headway/jobs/screen:sync_2min', '/switchyard/headway/executions', '/switchyard/headway/executions/'.$run, '/switchyard/headway/today'] as $url) {
             self::assertStringContainsString('fake-mark', $this->page($url), $url);
         }
-        self::assertStringContainsString('fake:run:run-1', $this->page('/switchyard/headway/executions/'.$run), 'what it started, with the product mark');
+        self::assertMatchesRegularExpression('/fake-mark.*?run run-1/s', $this->page('/switchyard/headway/executions/'.$run), 'what it started, with the product mark, its type and id when no product resolves it');
     }
 
     public function testTheSuiteHomeShowsHeadwaysBlockWithItsHealth(): void
