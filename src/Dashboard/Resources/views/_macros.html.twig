@@ -18,7 +18,9 @@
 {% if resolved %}{% if resolved.url %}<a class="hw-ref" href="{{ resolved.url }}">{% if resolved.product %}{{ hwm.mark(resolved.product) }}{% endif %}{{ resolved.label }}</a>{% else %}<span class="hw-ref">{% if resolved.product %}{{ hwm.mark(resolved.product) }}{% endif %}{{ resolved.label }}</span>{% endif %}{% endif %}
 {% endapply %}{% endmacro %}
 
-{% macro note(note) %}{% set parts = note|split('|', 2) %}{{ ('note.' ~ parts[0])|trans({'%value%': parts[1] ?? ''}, 'headway') }}{% endmacro %}
+{% macro note(note) %}{% import _self as hwm %}{% set parts = note|split('|', 2) %}{% set value = parts[1] ?? '' %}
+{#- A value that names another product's object (a Fluxx run that failed) shows as that object, with its mark. -#}
+{% if value matches '/^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*:.+$/' %}{{ (('note.' ~ parts[0])|trans({'%value%': '%v%'}, 'headway'))|e|replace({'%v%': hwm.reference(value)})|raw }}{% else %}{{ ('note.' ~ parts[0])|trans({'%value%': value}, 'headway') }}{% endif %}{% endmacro %}
 
 {% macro words(words) %}{{ words.key|trans(words.params, 'headway') }}{% endmacro %}
 

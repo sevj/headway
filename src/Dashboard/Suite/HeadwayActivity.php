@@ -9,6 +9,7 @@ use Headway\Execution\Execution;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\Trigger;
 use Headway\Job\JobCatalog;
+use Switchyard\Contracts\Reference\ObjectReference;
 use Switchyard\Kit\Activity\ActivityEntry;
 use Switchyard\Kit\Activity\ActivityProviderInterface;
 use Switchyard\Kit\Navigation\Tone;
@@ -64,6 +65,8 @@ final readonly class HeadwayActivity implements ActivityProviderInterface
                 },
                 $this->urls->generate('headway_execution', ['id' => $execution->id]),
                 $execution->operator,
+                // The execution is the line's subject: what it started (a Fluxx run) shows its own line.
+                new ObjectReference('headway', 'execution', $execution->id),
             );
         }
     }

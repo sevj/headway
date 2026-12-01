@@ -10,7 +10,7 @@
 {% set paused = 0 %}
 {% for row in rows %}{% set sources = sources|merge({(row.job.source.value): sources[row.job.source.value] + 1}) %}{% if row.paused %}{% set paused = paused + 1 %}{% endif %}{% endfor %}
 <div class="sy-head">
-<div><h1>{{ 'jobs.title'|trans }}</h1><div class="sub">{{ 'jobs.sub'|trans({'%count%': rows|length, '%code%': sources.code, '%product%': sources.product, '%screens%': sources.screens, '%paused%': paused}) }}</div></div>
+<div><h1>{{ 'jobs.title'|trans }}</h1><div class="sub">{{ 'jobs.sub'|trans({'%count%': rows|length, '%code%': sources.code, '%product%': sources.product, '%screens%': sources.screens, '%paused%': paused})|sy_products }}</div></div>
 <div class="sy-actions">{{ sy_live() }}{% if can_admin %}<a class="sy-btn pri" href="{{ path('headway_job_new') }}">{{ sy_icon('play', 14) }}{{ 'jobs.schedule_target'|trans }}</a>{% endif %}</div>
 </div>
 
@@ -50,7 +50,7 @@
 </div>
 </details>
 {% else %}
-<section class="sy-panel"><div class="sy-empty">{{ 'jobs.empty'|trans }}</div></section>
+<section class="sy-panel"><div class="sy-empty">{{ 'jobs.empty'|trans|sy_products }}</div></section>
 {% endfor %}
 
 <div class="sy-foot"><span>{{ 'jobs.foot'|trans }}</span><span class="hw-strips">{{ hw.strip(['ok']) }} {{ 'status.succeeded'|trans }} {{ hw.strip(['bad']) }} {{ 'status.failed'|trans }} {{ hw.strip(['warning']) }} {{ 'status.missed'|trans }} {{ hw.strip(['info']) }} {{ 'status.skipped_overlap'|trans }}</span></div>

@@ -1512,6 +1512,80 @@
                         },
                         "description": "Turn on or off, or reschedule, the maintenance tasks of the installed products, keyed by task id (\"fluxx.prune_runs\")."
                     },
+                    "schedule": {
+                        "$ref": "#/$defs/types/object_null",
+                        "additionalProperties": {
+                            "$ref": "#/$defs/types/object_null",
+                            "properties": {
+                                "target": {
+                                    "$ref": "#/$defs/types/scalar"
+                                },
+                                "schedule": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "description": "A cron expression or an interval (\"10 minutes\")."
+                                },
+                                "parameters": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "additionalProperties": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    }
+                                },
+                                "timezone": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null
+                                },
+                                "overlap": {
+                                    "anyOf": [
+                                        {
+                                            "enum": [
+                                                "skip",
+                                                "wait",
+                                                "allow"
+                                            ]
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/param"
+                                        }
+                                    ],
+                                    "default": null
+                                },
+                                "missed": {
+                                    "anyOf": [
+                                        {
+                                            "enum": [
+                                                "skip",
+                                                "run_once",
+                                                "run_all"
+                                            ]
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/param"
+                                        }
+                                    ],
+                                    "default": null
+                                },
+                                "max_duration": {
+                                    "$ref": "#/$defs/types/integer_null",
+                                    "minimum": 1,
+                                    "default": null
+                                },
+                                "jitter": {
+                                    "$ref": "#/$defs/types/integer_null",
+                                    "minimum": 0,
+                                    "default": null
+                                },
+                                "environments": {
+                                    "$ref": "#/$defs/types/array_null",
+                                    "items": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "description": "The kernel environments the job runs in; empty for every one."
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "description": "Schedulable targets the application schedules in its configuration, keyed by job name: a Fluxx workflow, a command (\"fluxx.workflow.wholesale_stock_sync\"; see headway:targets). Read-only in the screens; the job id is \"config:<name>\"."
+                    },
                     "jobs": {
                         "$ref": "#/$defs/types/object_null",
                         "additionalProperties": {
@@ -2463,6 +2537,20 @@
             "switchyard": {
                 "$ref": "#/$defs/types/object_null",
                 "properties": {
+                    "products_order": {
+                        "$ref": "#/$defs/types/array_null",
+                        "items": {
+                            "$ref": "#/$defs/types/scalar"
+                        },
+                        "default": [
+                            "tollbooth",
+                            "fluxx",
+                            "signalbox",
+                            "headway",
+                            "flagman"
+                        ],
+                        "description": "The order of the products in every list of the suite (launcher, menu, overview, health, search, partners), by product id. A product not named comes after, in the order the application registers it."
+                    },
                     "security": {
                         "$ref": "#/$defs/types/object_null",
                         "properties": {
@@ -2502,6 +2590,125 @@
                             "token": null
                         }
                     },
+                    "partners": {
+                        "$ref": "#/$defs/types/object_null",
+                        "additionalProperties": {
+                            "$ref": "#/$defs/types/object_null",
+                            "properties": {
+                                "name": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null
+                                },
+                                "owner": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null,
+                                    "description": "Who, on our side, looks after this partner: an email or a name."
+                                },
+                                "notes": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null
+                                },
+                                "contacts": {
+                                    "$ref": "#/$defs/types/array_null",
+                                    "items": {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "name": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": ""
+                                            },
+                                            "email": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": ""
+                                            },
+                                            "phone": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": ""
+                                            },
+                                            "role": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": "",
+                                                "description": "technical, business, on-call…"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "links": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "additionalProperties": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    }
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "description": "Who the partners are, by partner key (the same in every product): name, owner, contacts, links, notes. Editable from /switchyard/partners when partner_storage is on."
+                    },
+                    "systems": {
+                        "$ref": "#/$defs/types/object_null",
+                        "additionalProperties": {
+                            "$ref": "#/$defs/types/object_null",
+                            "properties": {
+                                "name": {
+                                    "$ref": "#/$defs/types/scalar",
+                                    "default": null
+                                },
+                                "kind": {
+                                    "anyOf": [
+                                        {
+                                            "enum": [
+                                                "database",
+                                                "service",
+                                                "folder",
+                                                "queue",
+                                                "other"
+                                            ]
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/param"
+                                        }
+                                    ],
+                                    "default": "other"
+                                }
+                            },
+                            "additionalProperties": false
+                        },
+                        "description": "The host's own systems the suite does not know (the ERP's database, a shared folder), by key: links name them \"system:<key>\" and the yard plan draws each as a station. Needs switchyard-contracts."
+                    },
+                    "partner_storage": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "enabled": {
+                                        "$ref": "#/$defs/types/boolean",
+                                        "default": false
+                                    },
+                                    "connection": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": "default"
+                                    },
+                                    "table": {
+                                        "$ref": "#/$defs/types/scalar",
+                                        "default": "switchyard_partner"
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            {
+                                "type": [
+                                    "boolean"
+                                ]
+                            }
+                        ],
+                        "default": {
+                            "enabled": false,
+                            "connection": "default",
+                            "table": "switchyard_partner"
+                        },
+                        "description": "Keep what is edited about partners from the screens in a table (switchyard_partner), on top of the configuration. Needs Doctrine DBAL."
+                    },
                     "search": {
                         "$ref": "#/$defs/types/object_null",
                         "properties": {
@@ -2524,6 +2731,36 @@
                             "budget_ms": 250,
                             "limit": 5
                         }
+                    },
+                    "updates": {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true,
+                                "description": "False for a server that may not call api.github.com: the versions installed still show."
+                            },
+                            "cache_ttl": {
+                                "$ref": "#/$defs/types/integer",
+                                "minimum": 600,
+                                "default": 43200,
+                                "description": "Seconds a version found is kept before asking again."
+                            },
+                            "packages": {
+                                "$ref": "#/$defs/types/object_null",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/scalar"
+                                },
+                                "description": "Composer package of a product not named sevj/<id>, by product id."
+                            }
+                        },
+                        "additionalProperties": false,
+                        "default": {
+                            "enabled": true,
+                            "cache_ttl": 43200,
+                            "packages": []
+                        },
+                        "description": "The general page shows each package's version and whether a newer one is published, read from its GitHub tags. Needs symfony/http-client."
                     }
                 },
                 "additionalProperties": false

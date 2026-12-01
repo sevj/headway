@@ -489,6 +489,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     asset_packages?: array<string, scalar|Param|null>,
  * }
  * @psalm-type SwitchyardConfig = array{
+ *     products_order?: list<scalar|Param|null>,
  *     security?: array{
  *         enabled?: bool|Param, // The suite's own users: one login and one user screen for every product. Needs SecurityBundle and Doctrine DBAL. // Default: false
  *         connection?: scalar|Param|null, // The DBAL connection holding the user table: a DoctrineBundle connection name, or a service id. // Default: "default"
@@ -497,9 +498,35 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     health?: array{
  *         token?: scalar|Param|null, // The token monitoring tools send to /switchyard/health.json ("Authorization: Bearer <token>" or ?token=), such as "%env(SWITCHYARD_HEALTH_TOKEN)%". Without one, the endpoint answers 404. // Default: null
  *     },
+ *     partners?: array<string, array{ // Default: []
+ *         name?: scalar|Param|null, // Default: null
+ *         owner?: scalar|Param|null, // Who, on our side, looks after this partner: an email or a name. // Default: null
+ *         notes?: scalar|Param|null, // Default: null
+ *         contacts?: list<array{ // Default: []
+ *             name?: scalar|Param|null, // Default: ""
+ *             email?: scalar|Param|null, // Default: ""
+ *             phone?: scalar|Param|null, // Default: ""
+ *             role?: scalar|Param|null, // technical, business, on-call… // Default: ""
+ *         }>,
+ *         links?: array<string, scalar|Param|null>,
+ *     }>,
+ *     systems?: array<string, array{ // Default: []
+ *         name?: scalar|Param|null, // Default: null
+ *         kind?: "database"|"service"|"folder"|"queue"|"other"|Param, // Default: "other"
+ *     }>,
+ *     partner_storage?: bool|array{ // Keep what is edited about partners from the screens in a table (switchyard_partner), on top of the configuration. Needs Doctrine DBAL.
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *         connection?: scalar|Param|null, // Default: "default"
+ *         table?: scalar|Param|null, // Default: "switchyard_partner"
+ *     },
  *     search?: array{
  *         budget_ms?: int|Param, // How long each product may take to answer the suite search before it is left out. // Default: 250
  *         limit?: int|Param, // Results per type of each product (endpoints, keys…); a product shows at most three times this many. // Default: 5
+ *     },
+ *     updates?: array{ // The general page shows each package's version and whether a newer one is published, read from its GitHub tags. Needs symfony/http-client.
+ *         enabled?: bool|Param, // False for a server that may not call api.github.com: the versions installed still show. // Default: true
+ *         cache_ttl?: int|Param, // Seconds a version found is kept before asking again. // Default: 43200
+ *         packages?: array<string, scalar|Param|null>,
  *     },
  * }
  * @psalm-type HeadwayConfig = array{
@@ -525,6 +552,17 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     product_tasks?: array<string, array{ // Default: []
  *         enabled?: bool|Param|null, // Default: null
  *         schedule?: scalar|Param|null, // A cron expression or an interval. // Default: null
+ *     }>,
+ *     schedule?: array<string, array{ // Default: []
+ *         target?: scalar|Param|null,
+ *         schedule?: scalar|Param|null, // A cron expression or an interval ("10 minutes").
+ *         parameters?: array<string, scalar|Param|null>,
+ *         timezone?: scalar|Param|null, // Default: null
+ *         overlap?: "skip"|"wait"|"allow"|Param, // Default: null
+ *         missed?: "skip"|"run_once"|"run_all"|Param, // Default: null
+ *         max_duration?: int|Param, // Default: null
+ *         jitter?: int|Param, // Default: null
+ *         environments?: list<scalar|Param|null>,
  *     }>,
  *     jobs?: array<string, array{ // Default: []
  *         overlap?: "skip"|"wait"|"allow"|Param, // Default: null
