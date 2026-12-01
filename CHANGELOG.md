@@ -8,6 +8,8 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
 ### Added
 - Each execution is the subject of its line on the suite's activity page (switchyard-kit 1.6), so what it started
   shows its own line, with what that caused.
