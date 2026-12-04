@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard;
 
-use Headway\Execution\ExecutionStoreInterface;
+use Headway\Dashboard\Suite\HeadwayLinks;
+use Headway\Execution\ExecutionReader;
 use Headway\Job\JobCatalog;
 use Switchyard\Contracts\Reference\ObjectReference;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Reference\ResolvedReference;
+use Switchyard\Kit\Reference\ReferencePreloaderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -17,13 +19,18 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  *
  * @internal
  */
-final readonly class HeadwayReferenceResolver implements ObjectReferenceResolverInterface
+final readonly class HeadwayReferenceResolver implements ObjectReferenceResolverInterface, ReferencePreloaderInterface
 {
     public function __construct(
-        private ExecutionStoreInterface $executions,
+        private ExecutionReader $executions,
         private JobCatalog $catalog,
         private UrlGeneratorInterface $urls,
     ) {
+    }
+
+    public function preload(array $references): void
+    {
+        $this->executions->preload(HeadwayLinks::executionIds($references));
     }
 
     public function resolve(ObjectReference $reference): ?ResolvedReference

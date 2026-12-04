@@ -37,6 +37,7 @@ use Headway\Dashboard\SuiteLinksExtension;
 use Headway\Execution\Detector;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\Doctrine\HeadwaySchema;
+use Headway\Execution\ExecutionReader;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobLocks;
 use Headway\Execution\JobLockStoreInterface;
@@ -328,7 +329,8 @@ final class HeadwayBundle extends AbstractBundle
             $services->set(HeadwayAlertTypes::class)->args([service(JobCatalog::class)])->tag('switchyard.alert_type_provider');
         }
 
-        $services->set(JobCatalog::class)->args([null, [], service(JobDescriber::class)]);
+        $services->set(JobCatalog::class)->args([null, [], service(JobDescriber::class)])->tag('kernel.reset', ['method' => 'reset']);
+        $services->set(ExecutionReader::class)->args([service(ExecutionStoreInterface::class)])->tag('kernel.reset', ['method' => 'reset']);
 
         $services->set(Planner::class)->args([
             service(ExecutionStoreInterface::class),
@@ -428,6 +430,7 @@ final class HeadwayBundle extends AbstractBundle
             service('clock'),
             service(TargetJobStoreInterface::class),
             service(TargetRegistry::class),
+            service(ExecutionReader::class),
         ]);
         $services->set(HomeStatus::class)->args([
             service(Board::class),
@@ -455,6 +458,7 @@ final class HeadwayBundle extends AbstractBundle
                 service(JobGroups::class),
                 '%kernel.environment%',
                 service(JobLocks::class),
+                service(SuiteLinks::class),
             ])
             ->tag('controller.service_arguments');
         $services->set(JobGroups::class)->args([service(SuiteLinks::class)]);
@@ -474,6 +478,7 @@ final class HeadwayBundle extends AbstractBundle
                     service(TargetJobStoreInterface::class),
                     service(HostCommandTargets::class),
                     service(ExecutionStoreInterface::class),
+                    service(ExecutionReader::class),
                     param('headway.config_targets'),
                     service('logger')->nullOnInvalid(),
                 ])
@@ -483,10 +488,10 @@ final class HeadwayBundle extends AbstractBundle
                 ->tag('switchyard.link_cause_resolver');
         }
         $services->set(HeadwayReferenceResolver::class)
-            ->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('router')])
+            ->args([service(ExecutionReader::class), service(JobCatalog::class), service('router')])
             ->tag('switchyard.reference_resolver');
         if (interface_exists(HealthCheckProviderInterface::class)) {
-            $services->set(HeadwayHealth::class)->args([service(HealthChecks::class), service('translator'), service('router')])->tag('switchyard.health');
+            $services->set(HeadwayHealth::class)->args([service(HealthChecks::class), service('translator'), service('router')])->tag('switchyard.health')->tag('kernel.reset', ['method' => 'reset']);
             $services->set(HeadwaySummary::class)->args([service(Board::class), service('translator'), service('router')])->tag('switchyard.summary');
             $services->set(HeadwayActivity::class)->args([service(Board::class), service(JobCatalog::class), service('translator'), service('router')])->tag('switchyard.activity');
             $services->set(HeadwaySearch::class)->args([service(Board::class), service(Access::class), service('translator'), service('router')])->tag('switchyard.search');

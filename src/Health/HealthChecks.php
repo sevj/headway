@@ -34,14 +34,17 @@ final readonly class HealthChecks
      */
     public function all(): array
     {
+        $counts = $this->executions->countByStatus($this->clock->now()->modify('-24 hours'));
+        $hosts = \count($this->executions->workerHosts($this->clock->now()->modify('-1 hour')));
+
         return [
             $this->worker(),
             $this->queue(),
-            $this->recent(ExecutionStatus::Failed, 'failed', 'failed runs'),
-            $this->recent(ExecutionStatus::Missed, 'missed', 'missed runs'),
+            $this->recent($counts, ExecutionStatus::Failed, 'failed', 'failed runs'),
+            $this->recent($counts, ExecutionStatus::Missed, 'missed', 'missed runs'),
             $this->paused(),
-            $this->state(),
-            $this->lock(),
+            $this->state($hosts),
+            $this->lock($hosts),
         ];
     }
 
@@ -90,19 +93,24 @@ final readonly class HealthChecks
         ), 'health.detail.transport_stuck', ['%count%' => \count($stuck), '%grace%' => $this->grace, '%job%' => $stuck[0]->jobId]);
     }
 
-    private function recent(ExecutionStatus $status, string $id, string $label): HealthCheck
+    /**
+     * @param array<string, int> $counts the executions of the last 24 hours, by status
+     */
+    private function recent(array $counts, ExecutionStatus $status, string $id, string $label): HealthCheck
     {
-        $count = $this->executions->countByStatus($this->clock->now()->modify('-24 hours'))[$status->value] ?? 0;
+        $count = $counts[$status->value] ?? 0;
 
         return 0 === $count
             ? new HealthCheck($id, ucfirst($label), HealthCheck::OK, \sprintf('No %s in the last 24 h.', $label), 'health.detail.'.$id, ['%count%' => 0])
             : new HealthCheck($id, ucfirst($label), HealthCheck::WARNING, \sprintf('%d %s in the last 24 h.', $count, 1 === $count ? rtrim($label, 's') : $label), 'health.detail.'.$id, ['%count%' => $count]);
     }
 
-    private function state(): HealthCheck
+    /**
+     * @param int $hosts how many workers ran on in the last hour
+     */
+    private function state(int $hosts): HealthCheck
     {
         $kind = StoreKind::ofCache($this->state);
-        $hosts = \count($this->executions->workerHosts($this->clock->now()->modify('-1 hour')));
 
         return match (true) {
             StoreKind::Memory === $kind => new HealthCheck('state', 'Schedule state', HealthCheck::CRITICAL, 'The schedule state is kept in memory: a restarted scheduler worker forgets where it stopped and never sees the runs it missed. Set headway.state_pool to a persistent cache pool.', 'health.detail.state_memory'),
@@ -113,13 +121,15 @@ final readonly class HealthChecks
         };
     }
 
-    private function lock(): HealthCheck
+    /**
+     * @param int $hosts how many workers ran on in the last hour
+     */
+    private function lock(int $hosts): HealthCheck
     {
         if (null === $this->locks) {
             return new HealthCheck('lock', 'Lock', HealthCheck::WARNING, 'Locking is off (headway.lock_factory: null): two scheduler workers both send every run, and runs of a job may overlap.', 'health.detail.lock_off');
         }
         $kind = StoreKind::ofLocks($this->locks);
-        $hosts = \count($this->executions->workerHosts($this->clock->now()->modify('-1 hour')));
 
         return match (true) {
             StoreKind::Memory === $kind => new HealthCheck('lock', 'Lock', HealthCheck::WARNING, 'Locks are kept in each worker\'s memory: they keep neither two scheduler workers nor two runs of a job apart.', 'health.detail.lock_memory'),

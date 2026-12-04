@@ -8,6 +8,12 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Changed
+- Far fewer queries on the screens and on the suite's pages. The last runs of every job are read in one query, the
+  executions another page names are read together (switchyard-kit 1.8), the jobs created in the screens are read
+  once per request, and the health checks run once when several parts of a page ask for them.
+- Requires switchyard-kit 1.8.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

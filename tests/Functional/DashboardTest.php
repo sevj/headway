@@ -136,7 +136,7 @@ final class DashboardTest extends WebTestCase
         $catalog = self::getContainer()->get(\Headway\Job\JobCatalog::class);
         $router = self::getContainer()->get('router');
         \assert($catalog instanceof \Headway\Job\JobCatalog && $router instanceof \Symfony\Component\Routing\Generator\UrlGeneratorInterface);
-        $resolver = new \Headway\Dashboard\HeadwayReferenceResolver($this->storage, $catalog, $router);
+        $resolver = new \Headway\Dashboard\HeadwayReferenceResolver(new \Headway\Execution\ExecutionReader($this->storage), $catalog, $router);
 
         $resolved = $resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('headway', 'execution', $id));
         self::assertSame('/switchyard/headway/executions/'.$id, $resolved?->url);

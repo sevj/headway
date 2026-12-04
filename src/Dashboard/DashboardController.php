@@ -51,6 +51,7 @@ final readonly class DashboardController
         private JobGroups $groups,
         private string $environment = 'prod',
         private ?JobLocks $locks = null,
+        private ?SuiteLinks $suite = null,
     ) {
     }
 
@@ -138,6 +139,8 @@ final readonly class DashboardController
         $this->access->require(Access::VIEW);
         $job = $this->board->job($id) ?? throw new NotFoundHttpException(\sprintf('No job "%s".', $id));
 
+        $this->suite?->preload($job['history']);
+
         return $this->render('job.html.twig', $job + ['can_operate' => $this->access->can(Access::OPERATE), 'can_admin' => $this->access->can(Access::ADMIN), 'environment' => $this->environment, 'lock' => $this->locks?->held($id)]);
     }
 
@@ -198,6 +201,8 @@ final readonly class DashboardController
         $days = max(1, min(30, $request->query->getInt('days', 1)));
 
         $page = $this->board->executionPage($status, $job, !$all, $days, $request->query->getInt('page', 1));
+
+        $this->suite?->preload($page['items']);
 
         return $this->render('executions.html.twig', [
             'executions' => $page['items'],

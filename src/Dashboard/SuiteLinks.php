@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard;
 
+use Headway\Execution\Execution;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
 use Headway\Job\Job;
@@ -11,6 +12,7 @@ use Headway\Schedule\HeadwaySchedule;
 use Switchyard\Contracts\Reference\ObjectReference;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Kit\Product\ProductInterface;
+use Switchyard\Kit\Reference\ReferencePreload;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -32,9 +34,9 @@ final class SuiteLinks
     private array $products = [];
 
     /**
-     * @var array<string, string|null>
+     * @var array<string, string|null>|null
      */
-    private array $targetProducts = [];
+    private ?array $targetProducts = null;
 
     /**
      * @param iterable<ProductInterface>                 $installed
@@ -73,6 +75,21 @@ final class SuiteLinks
         $product = null === $id || 'headway' === $id ? null : $this->product($id);
 
         return null === $product || null === $product['url'] ? null : $product;
+    }
+
+    /**
+     * Has the products read together the objects a list of executions names (what each started, the run whose
+     * failure its note tells), before the page resolves them one by one.
+     *
+     * @param list<Execution> $executions
+     */
+    public function preload(array $executions): void
+    {
+        $references = [];
+        foreach ($executions as $execution) {
+            array_push($references, $execution->startedRef, explode('|', $execution->note ?? '', 2)[1] ?? null);
+        }
+        ReferencePreload::into($this->resolvers, $references);
     }
 
     /**
@@ -142,12 +159,14 @@ final class SuiteLinks
 
     private function targetProduct(string $name): ?string
     {
-        if (!\array_key_exists($name, $this->targetProducts)) {
-            $target = $this->targetJobs->targetJob($name)?->targetId;
-            $this->targetProducts[$name] = null === $target ? null : (strstr($target, '.', true) ?: null);
+        if (null === $this->targetProducts) {
+            $this->targetProducts = [];
+            foreach ($this->targetJobs->targetJobs() as $job) {
+                $this->targetProducts[$job->name] = strstr($job->targetId, '.', true) ?: null;
+            }
         }
 
-        return $this->targetProducts[$name];
+        return $this->targetProducts[$name] ?? null;
     }
 
     /**

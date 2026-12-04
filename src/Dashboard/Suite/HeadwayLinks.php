@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard\Suite;
 
+use Headway\Execution\ExecutionReader;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\TargetJob;
@@ -21,6 +22,7 @@ use Switchyard\Contracts\Link\LinkProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReference;
 use Switchyard\Kit\Link\LinkCauseResolverInterface;
 use Switchyard\Kit\Link\LinkOriginProviderInterface;
+use Switchyard\Kit\Reference\ReferencePreloaderInterface;
 
 /**
  * Headway's links (links.md, section 3): each job schedules its target. A job on a Fluxx workflow
@@ -31,7 +33,7 @@ use Switchyard\Kit\Link\LinkOriginProviderInterface;
  *
  * @internal
  */
-final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivityProviderInterface, LinkOriginProviderInterface, LinkCauseResolverInterface
+final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivityProviderInterface, LinkOriginProviderInterface, LinkCauseResolverInterface, ReferencePreloaderInterface
 {
     public const string PRODUCT = 'headway';
 
@@ -45,6 +47,7 @@ final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivity
         private TargetJobStoreInterface $targetJobs,
         private HostCommandTargets $commands,
         private ExecutionStoreInterface $executions,
+        private ExecutionReader $reader,
         private array $configTargets = [],
         private ?LoggerInterface $logger = null,
     ) {
@@ -99,13 +102,31 @@ final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivity
         }
     }
 
+    public function preload(array $references): void
+    {
+        $this->reader->preload(self::executionIds($references));
+    }
+
+    /**
+     * @param list<ObjectReference> $references
+     *
+     * @return list<string> the ids of the Headway executions among them
+     */
+    public static function executionIds(array $references): array
+    {
+        return array_values(array_map(
+            static fn (ObjectReference $reference): string => $reference->id,
+            array_filter($references, static fn (ObjectReference $reference): bool => self::PRODUCT === $reference->product && 'execution' === $reference->type),
+        ));
+    }
+
     public function origin(ObjectReference $cause): ?LinkEnd
     {
         if (self::PRODUCT !== $cause->product || 'execution' !== $cause->type) {
             return null;
         }
         try {
-            $execution = $this->executions->get($cause->id);
+            $execution = $this->reader->get($cause->id);
         } catch (\Throwable $exception) {
             $this->logger?->warning('Headway could not read the execution {id}: {message}', ['id' => $cause->id, 'message' => $exception->getMessage()]);
 
@@ -129,17 +150,32 @@ final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivity
     private function jobTargets(): array
     {
         $targets = [];
+        /** @var array<string, string>|null $created */
+        $created = null;
         foreach ($this->catalog->jobs() as $job) {
             $id = $job->id;
             $target = match (true) {
                 str_starts_with($id, 'task:') => 'task:'.(strstr(substr($id, 5), '.', true) ?: ''),
                 str_starts_with($id, HeadwaySchedule::CONFIG_PREFIX) => $this->configTargets[substr($id, \strlen(HeadwaySchedule::CONFIG_PREFIX))] ?? null,
-                str_starts_with($id, TargetJob::ID_PREFIX) => $this->targetJobs->targetJob(substr($id, \strlen(TargetJob::ID_PREFIX)))?->targetId,
+                str_starts_with($id, TargetJob::ID_PREFIX) => ($created ??= $this->createdTargets())[substr($id, \strlen(TargetJob::ID_PREFIX))] ?? null,
                 default => null,
             };
             if (null !== $target) {
                 $targets[$id] = $target;
             }
+        }
+
+        return $targets;
+    }
+
+    /**
+     * @return array<string, string> the target of each job created in the screens, by job name
+     */
+    private function createdTargets(): array
+    {
+        $targets = [];
+        foreach ($this->targetJobs->targetJobs() as $job) {
+            $targets[$job->name] = $job->targetId;
         }
 
         return $targets;

@@ -10,6 +10,7 @@ use Switchyard\Kit\Health\HealthCheck as SuiteCheck;
 use Switchyard\Kit\Health\HealthCheckProviderInterface;
 use Switchyard\Kit\Health\HealthStatus;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Service\ResetInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -18,12 +19,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *
  * @internal
  */
-final readonly class HeadwayHealth implements HealthCheckProviderInterface
+final class HeadwayHealth implements HealthCheckProviderInterface, ResetInterface
 {
+    /** @var list<SuiteCheck>|null the suite's report and its alert signals both ask for them */
+    private ?array $gathered = null;
+
     public function __construct(
-        private HealthChecks $checks,
-        private TranslatorInterface $translator,
-        private UrlGeneratorInterface $urls,
+        private readonly HealthChecks $checks,
+        private readonly TranslatorInterface $translator,
+        private readonly UrlGeneratorInterface $urls,
     ) {
     }
 
@@ -33,6 +37,19 @@ final readonly class HeadwayHealth implements HealthCheckProviderInterface
     }
 
     public function checks(): iterable
+    {
+        return $this->gathered ??= iterator_to_array($this->gather(), false);
+    }
+
+    public function reset(): void
+    {
+        $this->gathered = null;
+    }
+
+    /**
+     * @return iterable<SuiteCheck>
+     */
+    private function gather(): iterable
     {
         foreach ($this->checks->all() as $check) {
             yield new SuiteCheck(

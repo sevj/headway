@@ -7,21 +7,27 @@ namespace Headway\Job;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * The schedules as their owners declared them, before Headway took them over.
+ * The schedules as their owners declared them, before Headway took them over. The jobs are gathered once per
+ * request (a page names many, and those created in the screens are read from the database); entry(), which runs
+ * a job, always reads them again.
  *
  * @internal
  */
-final readonly class JobCatalog
+final class JobCatalog implements ResetInterface
 {
+    /** @var list<Job>|null */
+    private ?array $jobs = null;
+
     /**
      * @param list<string> $names
      */
     public function __construct(
-        private ContainerInterface $providers,
-        private array $names,
-        private JobDescriber $describer,
+        private readonly ContainerInterface $providers,
+        private readonly array $names,
+        private readonly JobDescriber $describer,
     ) {
     }
 
@@ -38,17 +44,24 @@ final readonly class JobCatalog
      */
     public function jobs(): array
     {
-        $jobs = [];
-        foreach ($this->entries() as [$job]) {
-            $jobs[] = $job;
+        if (null === $this->jobs) {
+            $this->jobs = [];
+            foreach ($this->entries() as [$job]) {
+                $this->jobs[] = $job;
+            }
         }
 
-        return $jobs;
+        return $this->jobs;
     }
 
     public function find(string $jobId): ?Job
     {
-        return $this->entry($jobId)[0] ?? null;
+        return array_find($this->jobs(), static fn (Job $job): bool => $job->id === $jobId);
+    }
+
+    public function reset(): void
+    {
+        $this->jobs = null;
     }
 
     /**
