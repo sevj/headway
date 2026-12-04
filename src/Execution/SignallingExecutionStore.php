@@ -16,7 +16,7 @@ use Switchyard\Contracts\Signal\SignalEvent;
  *
  * @internal
  */
-final readonly class SignallingExecutionStore implements ExecutionStoreInterface
+final readonly class SignallingExecutionStore implements ExecutionStoreInterface, ExecutionBatchInterface
 {
     public const string FAILED = 'headway.job.failed';
     public const string MISSED = 'headway.job.missed';
@@ -98,6 +98,34 @@ final readonly class SignallingExecutionStore implements ExecutionStoreInterface
     public function get(string $executionId): ?Execution
     {
         return $this->inner->get($executionId);
+    }
+
+    public function getEach(array $executionIds): array
+    {
+        if ($this->inner instanceof ExecutionBatchInterface) {
+            return $this->inner->getEach($executionIds);
+        }
+        $executions = [];
+        foreach ($executionIds as $id) {
+            if (null !== $execution = $this->inner->get($id)) {
+                $executions[$id] = $execution;
+            }
+        }
+
+        return $executions;
+    }
+
+    public function recentOfEach(array $jobIds, int $limit): array
+    {
+        if ($this->inner instanceof ExecutionBatchInterface) {
+            return $this->inner->recentOfEach($jobIds, $limit);
+        }
+        $recent = [];
+        foreach ($jobIds as $jobId) {
+            $recent[$jobId] = $this->inner->recent($jobId, $limit);
+        }
+
+        return $recent;
     }
 
     public function lastOf(string $jobId): ?Execution

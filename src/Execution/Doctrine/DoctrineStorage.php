@@ -10,6 +10,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
 use Headway\Execution\Execution;
+use Headway\Execution\ExecutionBatchInterface;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobLock;
@@ -28,9 +29,12 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Uid\Ulid;
 
-final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface, JobLockStoreInterface
+final readonly class DoctrineStorage implements ExecutionStoreInterface, ExecutionBatchInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface, JobLockStoreInterface
 {
     private const string FORMAT = 'Y-m-d H:i:s';
+
+    /** SQLite takes 500 selects in a union at most. */
+    private const int UNION = 100;
 
     private string $executions;
     private string $overrides;
@@ -244,6 +248,42 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, JobStat
         $row = $this->connection->fetchAssociative(\sprintf('SELECT * FROM %s WHERE id = ?', $this->executions), [$executionId]);
 
         return false === $row ? null : $this->hydrate($row);
+    }
+
+    public function getEach(array $executionIds): array
+    {
+        $executions = [];
+        foreach (array_chunk($executionIds, 500) as $ids) {
+            foreach ($this->connection->fetchAllAssociative(\sprintf('SELECT * FROM %s WHERE id IN (?)', $this->executions), [$ids], [ArrayParameterType::STRING]) as $row) {
+                $execution = $this->hydrate($row);
+                $executions[$execution->id] = $execution;
+            }
+        }
+
+        return $executions;
+    }
+
+    public function recentOfEach(array $jobIds, int $limit): array
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        $recent = [];
+        // One limited read per job in a union, not a window function: each stops after $limit rows of the index,
+        // where ranking the rows would go through the whole history.
+        foreach (array_chunk($jobIds, self::UNION) as $ids) {
+            $selects = [];
+            foreach (array_keys($ids) as $i) {
+                $selects[] = 'SELECT * FROM ('.$platform->modifyLimitQuery(\sprintf('SELECT * FROM %s WHERE job_id = ? ORDER BY scheduled_at DESC, id DESC', $this->executions), $limit).') job_'.$i;
+            }
+            foreach ($this->connection->fetchAllAssociative(implode(' UNION ALL ', $selects), $ids) as $row) {
+                $execution = $this->hydrate($row);
+                $recent[$execution->jobId][] = $execution;
+            }
+        }
+        foreach ($recent as &$executions) {
+            usort($executions, static fn (Execution $a, Execution $b): int => [$b->scheduledAt, $b->id] <=> [$a->scheduledAt, $a->id]);
+        }
+
+        return $recent;
     }
 
     public function lastOf(string $jobId): ?Execution

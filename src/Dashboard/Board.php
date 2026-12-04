@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Headway\Dashboard;
 
 use Headway\Execution\Execution;
+use Headway\Execution\ExecutionReader;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\JobStateStoreInterface;
@@ -40,6 +41,7 @@ final readonly class Board
         private ClockInterface $clock,
         private TargetJobStoreInterface $targetJobs,
         private TargetRegistry $targets,
+        private ExecutionReader $reader,
     ) {
     }
 
@@ -56,8 +58,10 @@ final readonly class Board
         $now = $this->now();
         $paused = $this->states->paused();
         $rows = [];
-        foreach ($this->catalog->jobs() as $job) {
-            $history = $this->executions->recent($job->id, self::STRIP);
+        $jobs = $this->catalog->jobs();
+        $recent = $this->reader->recentOfEach(array_map(static fn (Job $job): string => $job->id, $jobs), self::STRIP);
+        foreach ($jobs as $job) {
+            $history = $recent[$job->id] ?? [];
             $last = $history[0] ?? null;
             $finished = null;
             foreach ($history as $execution) {
@@ -100,6 +104,32 @@ final readonly class Board
         usort($rows, static fn (array $a, array $b): int => [$b['attention'], $a['next'] ?? new \DateTimeImmutable('9999-12-31')] <=> [$a['attention'], $b['next'] ?? new \DateTimeImmutable('9999-12-31')]);
 
         return $rows;
+    }
+
+    /**
+     * How many jobs are planned, how many of them are paused, and the next launch of the others.
+     *
+     * @return array{jobs: int, paused: int, next: ?\DateTimeImmutable}
+     */
+    public function plan(): array
+    {
+        $now = $this->now();
+        $paused = $this->states->paused();
+        $jobs = $this->catalog->jobs();
+        $next = null;
+        $count = 0;
+        foreach ($jobs as $job) {
+            if (isset($paused[$job->id])) {
+                ++$count;
+                continue;
+            }
+            $at = $job->nextRuns($now, 1)[0] ?? null;
+            if (null !== $at && (null === $next || $at < $next)) {
+                $next = $at;
+            }
+        }
+
+        return ['jobs' => \count($jobs), 'paused' => $count, 'next' => $next];
     }
 
     /**

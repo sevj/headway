@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Headway\Tests\Unit\Execution;
 
+use Headway\Execution\ExecutionReader;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\Outcome;
 use Headway\Execution\Trigger;
@@ -121,5 +122,36 @@ final class DoctrineStorageTest extends StorageTestCase
     public function testSetupIsIdempotent(): void
     {
         self::assertSame([], $this->storage->setupSql());
+    }
+
+    public function testTheLastRunsOfSeveralJobsAreReadTogetherAsTheyAreOneByOne(): void
+    {
+        foreach (['-3 minutes', '-1 minute', '-2 minutes'] as $at) {
+            $this->storage->enqueue('command:app:import', 'default', Trigger::Schedule, $this->at($at));
+            $this->storage->enqueue('command:app:export', 'default', Trigger::Schedule, $this->at($at));
+        }
+
+        $recent = $this->storage->recentOfEach(['command:app:import', 'command:app:export', 'command:app:never'], 2);
+
+        self::assertEquals($this->storage->recent('command:app:import', 2), $recent['command:app:import']);
+        self::assertEquals($this->storage->recent('command:app:export', 2), $recent['command:app:export']);
+        self::assertArrayNotHasKey('command:app:never', $recent);
+        self::assertSame([], $this->storage->recentOfEach([], 2));
+    }
+
+    public function testExecutionsAreReadTogetherUntilTheReaderIsReset(): void
+    {
+        $first = $this->storage->enqueue('command:app:import', 'default', Trigger::Schedule, $this->at('-1 minute'));
+        $second = $this->storage->enqueue('command:app:export', 'default', Trigger::Schedule, $this->at('-1 minute'));
+        $reader = new ExecutionReader($this->storage);
+
+        $reader->preload([$first, $second, 'unknown']);
+        self::assertSame('command:app:import', $reader->get($first)?->jobId);
+        self::assertNull($reader->get('unknown'));
+
+        $this->storage->cancel($second, 'stopped');
+        self::assertSame(ExecutionStatus::Scheduled, $reader->get($second)?->status, 'what was read is kept for the request');
+        $reader->reset();
+        self::assertSame(ExecutionStatus::Cancelled, $reader->get($second)?->status);
     }
 }

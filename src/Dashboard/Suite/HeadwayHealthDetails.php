@@ -30,23 +30,18 @@ final readonly class HeadwayHealthDetails implements ProductHealthDetailsProvide
 
     public function headline(): array
     {
-        $next = null;
-        foreach ($this->board->jobs() as $row) {
-            if (!$row['paused'] && null !== $row['next'] && (null === $next || $row['next'] < $next)) {
-                $next = $row['next'];
-            }
-        }
+        $next = $this->board->plan()['next'];
 
         return null === $next ? [$this->trans('health.headline.nothing_planned')] : [$this->trans('health.headline.next', ['%time%' => $next->format('H:i')])];
     }
 
     public function facts(): array
     {
-        $rows = $this->board->jobs();
+        $plan = $this->board->plan();
 
         return [
-            new HealthFact($this->trans('health.fact.jobs'), (string) \count($rows)),
-            new HealthFact($this->trans('health.fact.paused'), (string) \count(array_filter($rows, static fn (array $row): bool => $row['paused']))),
+            new HealthFact($this->trans('health.fact.jobs'), (string) $plan['jobs']),
+            new HealthFact($this->trans('health.fact.paused'), (string) $plan['paused']),
         ];
     }
 
