@@ -35,4 +35,14 @@ interface ExecutionBatchInterface
      * @return array<string, array{count: int, failed: int, last: \DateTimeImmutable, lastFailed: ?\DateTimeImmutable}> by job id
      */
     public function endedByJob(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
+
+    /**
+     * What between() answers, less the succeeded executions of the quiet jobs, except each job's first: a day's
+     * timeline draws a frequent job as one band from its first run, and only its failures on it.
+     *
+     * @param list<string> $quietJobs
+     *
+     * @return list<Execution> in the order they were scheduled
+     */
+    public function drawnBetween(\DateTimeImmutable $from, \DateTimeImmutable $to, array $quietJobs): array;
 }

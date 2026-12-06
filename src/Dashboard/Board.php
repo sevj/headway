@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard;
 
+use Headway\Execution\DrawnBetween;
 use Headway\Execution\Execution;
+use Headway\Execution\ExecutionBatchInterface;
 use Headway\Execution\ExecutionReader;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
@@ -275,8 +277,10 @@ final readonly class Board
         $length = (float) ($end->getTimestamp() - $day->getTimestamp());
         $at = static fn (\DateTimeImmutable $time): float => round(100 * ($time->getTimestamp() - $day->getTimestamp()) / $length, 3);
 
+        // A frequent job's successes draw nothing but its band: the store leaves them out, except the first.
+        $quiet = array_values(array_map(static fn (Job $job): string => $job->id, array_filter([...$this->catalog->jobs()], $this->isFrequent(...))));
         $byJob = [];
-        foreach ($this->executions->between($day, $end) as $execution) {
+        foreach ($this->executions instanceof ExecutionBatchInterface ? $this->executions->drawnBetween($day, $end, $quiet) : DrawnBetween::filter($this->executions->between($day, $end), $quiet) as $execution) {
             $byJob[$execution->jobId][] = $execution;
         }
         $paused = $this->states->paused();

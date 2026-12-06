@@ -352,6 +352,19 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
         ));
     }
 
+    public function drawnBetween(\DateTimeImmutable $from, \DateTimeImmutable $to, array $quietJobs): array
+    {
+        if ([] === $quietJobs) {
+            return $this->between($from, $to);
+        }
+
+        return array_map($this->hydrate(...), $this->connection->fetchAllAssociative(
+            \sprintf('SELECT * FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY scheduled_at, id) AS job_position FROM %s e WHERE scheduled_at >= ? AND scheduled_at < ?) drawn WHERE job_id NOT IN (?) OR status <> ? OR job_position = 1 ORDER BY scheduled_at, id', $this->executions),
+            [$this->time($from), $this->time($to), $quietJobs, ExecutionStatus::Succeeded->value],
+            [Types::STRING, Types::STRING, ArrayParameterType::STRING, Types::STRING],
+        ));
+    }
+
     public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50, int $offset = 0): array
     {
         $query = $this->searchQuery($since, $status, $jobId, $quietJobs)

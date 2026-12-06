@@ -16,6 +16,8 @@ of `README.md` for the definition of the public API.
   one per execution.
 
 ### Fixed
+- The day page no longer reads every execution of the day: a frequent job is drawn as one band from its first run,
+  with only its failures on it, and the storage now leaves its other successes out of the query.
 - A Headway page no longer reads the day's counts, the paused jobs and the heartbeats twice, once for itself and once
   for the product's health in the suite's shell: the storage keeps what it read for the request (a write, the end of
   the request or five seconds forget it).
