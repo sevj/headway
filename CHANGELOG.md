@@ -19,6 +19,8 @@ of `README.md` for the definition of the public API.
 - A Headway page no longer reads the day's counts, the paused jobs and the heartbeats twice, once for itself and once
   for the product's health in the suite's shell: the storage keeps what it read for the request (a write, the end of
   the request or five seconds forget it).
+- The suite's link activity (general page, partner page, yard plan) counts each job's executions in the database
+  instead of reading every execution of the hour: some 500 rows on the demo.
 
 ## [1.2.1] - 2026-12-04
 
