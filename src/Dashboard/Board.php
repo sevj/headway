@@ -135,6 +135,44 @@ final readonly class Board
     }
 
     /**
+     * The launches planned from the next hour to midnight, by hour of the day (0 to 23), for the paused jobs left
+     * out. A job that runs every few minutes is counted from its interval rather than launch by launch: one every
+     * ten seconds would otherwise compute thousands of dates.
+     *
+     * @return array<int, int>
+     */
+    public function plannedByHour(\DateTimeImmutable $now): array
+    {
+        $from = $now->setTime((int) $now->format('G'), 0)->modify('+1 hour');
+        $end = $now->setTime(0, 0)->modify('+1 day');
+        $paused = $this->states->paused();
+        $planned = [];
+        foreach ($from < $end ? $this->catalog->jobs() : [] as $job) {
+            if (isset($paused[$job->id])) {
+                continue;
+            }
+            $interval = $this->interval($job);
+            if ($interval <= self::FREQUENT) {
+                for ($hour = $from; $hour < $end; $hour = $hour->modify('+1 hour')) {
+                    $planned[(int) $hour->format('G')] = ($planned[(int) $hour->format('G')] ?? 0) + intdiv(3600, max(1, $interval));
+                }
+                continue;
+            }
+            // The trigger gives the run after a time: starting a second early keeps a launch on the hour.
+            $at = $from->modify('-1 second');
+            while (null !== $at = $job->trigger->getNextRunDate($at)) {
+                if ($at >= $end) {
+                    break;
+                }
+                $hour = (int) $at->setTimezone($now->getTimezone())->format('G');
+                $planned[$hour] = ($planned[$hour] ?? 0) + 1;
+            }
+        }
+
+        return $planned;
+    }
+
+    /**
      * @return array<string, int> runs, failed and missed in the last 24 hours, and the jobs
      */
     public function figures(): array

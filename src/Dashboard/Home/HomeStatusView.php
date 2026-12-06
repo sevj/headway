@@ -4,58 +4,61 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard\Home;
 
-use Headway\Execution\Execution;
 use Headway\Job\Job;
+use Switchyard\Ui\Chart\DayPulse;
 
 /**
- * What Headway's home page says, in one sentence: something is failing, a job is running, or all is well and
- * the next launch is coming. A failure wins over a run going on, which wins over the calm.
+ * Headway's day, as its home page tells it: a verdict (something is failing, a job is late or stuck, all is well,
+ * or nothing is declared), the runs of the day hour by hour with those planned until midnight, what needs someone
+ * and what goes on.
  *
  * @internal
  */
 final readonly class HomeStatusView
 {
     public const string FAILING = 'failing';
-    public const string RUNNING = 'running';
+    public const string LATE = 'late';
     public const string CALM = 'calm';
     public const string EMPTY = 'empty';
 
+    /** The lines a list shows before its link to the full screen. */
+    public const int LINES = 5;
+
     /**
      * @param list<HomeProblemView> $problems
+     * @param list<HomeRowView>     $rows
      */
     private function __construct(
         private string $state,
         private array $problems,
-        private ?Execution $run,
-        private ?Job $runJob,
+        private DayPulse $pulse,
         private int $runningCount,
+        private array $rows,
         private ?Job $nextJob,
         private ?\DateTimeImmutable $nextAt,
-        private \DateTimeImmutable $now,
     ) {
     }
 
     /**
-     * @param list<HomeProblemView>                         $problems in any order: they are sorted here, oldest first
-     * @param list<array{execution: Execution, job: ?Job}>  $running  the runs going on, in any order
-     * @param list<array{job: Job, at: \DateTimeImmutable}> $next     the next launch of each job that is not paused
-     * @param bool                                          $jobs     whether any job is declared
+     * @param list<HomeProblemView>                         $problems     in any order: sorted here, the failures first, then the oldest
+     * @param int                                           $runningCount how many runs are going on
+     * @param list<HomeRowView>                             $rows         the runs going on, then the last that ended
+     * @param list<array{job: Job, at: \DateTimeImmutable}> $next         the next launch of each job the sentence may name
+     * @param bool                                          $jobs         whether any job is declared
      */
-    public static function of(array $problems, array $running, array $next, bool $jobs, \DateTimeImmutable $now): self
+    public static function of(array $problems, DayPulse $pulse, int $runningCount, array $rows, array $next, bool $jobs): self
     {
-        usort($problems, static fn (HomeProblemView $a, HomeProblemView $b): int => $a->at() <=> $b->at());
-        // The run the sentence names is the latest started.
-        usort($running, static fn (array $a, array $b): int => self::started($b['execution']) <=> self::started($a['execution']));
+        usort($problems, static fn (HomeProblemView $a, HomeProblemView $b): int => ['bad' !== $a->tone(), $a->at()] <=> ['bad' !== $b->tone(), $b->at()]);
         usort($next, static fn (array $a, array $b): int => [$a['at'], $a['job']->label] <=> [$b['at'], $b['job']->label]);
 
         $state = match (true) {
-            [] !== $problems => self::FAILING,
-            [] !== $running => self::RUNNING,
+            [] !== $problems && 'bad' === $problems[0]->tone() => self::FAILING,
+            [] !== $problems => self::LATE,
             !$jobs => self::EMPTY,
             default => self::CALM,
         };
 
-        return new self($state, $problems, $running[0]['execution'] ?? null, $running[0]['job'] ?? null, \count($running), $next[0]['job'] ?? null, $next[0]['at'] ?? null, $now);
+        return new self($state, $problems, $pulse, $runningCount, \array_slice($rows, 0, self::LINES), $next[0]['job'] ?? null, $next[0]['at'] ?? null);
     }
 
     public function state(): string
@@ -71,39 +74,54 @@ final readonly class HomeStatusView
         return $this->problems;
     }
 
-    /** When the first problem began. */
-    public function failingSince(): ?\DateTimeImmutable
+    /**
+     * The problems the page lists: the failures first, then the oldest.
+     *
+     * @return list<HomeProblemView>
+     */
+    public function shownProblems(): array
+    {
+        return \array_slice($this->problems, 0, self::LINES);
+    }
+
+    /** How many problems the verdict counts: the failures when there are some, else the late or stuck jobs. */
+    public function verdictCount(): int
+    {
+        $failures = \count(array_filter($this->problems, static fn (HomeProblemView $problem): bool => 'bad' === $problem->tone()));
+
+        return 0 === $failures ? \count($this->problems) : $failures;
+    }
+
+    /** When the oldest problem the verdict counts began: the first, as they are sorted. */
+    public function since(): ?\DateTimeImmutable
     {
         return ($this->problems[0] ?? null)?->at();
     }
 
-    /** The screen the one button leads to: the one that lists the oldest problem. */
-    public function screen(): ?string
+    public function pulse(): DayPulse
     {
-        return ($this->problems[0] ?? null)?->screen();
-    }
-
-    /** The run the sentence names: the latest started. */
-    public function run(): ?Execution
-    {
-        return $this->run;
-    }
-
-    /** The label of the job of that run, or its id when the job is gone. */
-    public function runLabel(): ?string
-    {
-        return $this->runJob->label ?? $this->run?->jobId;
-    }
-
-    /** For how many seconds that run has been going on. */
-    public function runSeconds(): int
-    {
-        return null === $this->run ? 0 : max(0, $this->now->getTimestamp() - self::started($this->run)->getTimestamp());
+        return $this->pulse;
     }
 
     public function runningCount(): int
     {
         return $this->runningCount;
+    }
+
+    /**
+     * Runs that failed today while no job is failing any more: a later run of each succeeded.
+     */
+    public function recoveredToday(): int
+    {
+        return self::FAILING === $this->state ? 0 : $this->pulse->failures();
+    }
+
+    /**
+     * @return list<HomeRowView>
+     */
+    public function rows(): array
+    {
+        return $this->rows;
     }
 
     /** The job launched next, for the calm sentence. */
@@ -120,11 +138,6 @@ final readonly class HomeStatusView
     /** Seconds until the next launch. */
     public function nextLeft(): ?int
     {
-        return null === $this->nextAt ? null : $this->nextAt->getTimestamp() - $this->now->getTimestamp();
-    }
-
-    private static function started(Execution $execution): \DateTimeImmutable
-    {
-        return $execution->startedAt ?? $execution->scheduledAt;
+        return null === $this->nextAt ? null : $this->nextAt->getTimestamp() - $this->pulse->now->getTimestamp();
     }
 }

@@ -124,6 +124,15 @@ final readonly class SignallingExecutionStore implements ExecutionStoreInterface
         return EndedByJob::count($this->inner->between($from, $to));
     }
 
+    public function countByHour(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        if ($this->inner instanceof ExecutionBatchInterface) {
+            return $this->inner->countByHour($from, $to);
+        }
+
+        return ByHour::count($this->inner->between($from, $to));
+    }
+
     public function drawnBetween(\DateTimeImmutable $from, \DateTimeImmutable $to, array $quietJobs): array
     {
         if ($this->inner instanceof ExecutionBatchInterface) {

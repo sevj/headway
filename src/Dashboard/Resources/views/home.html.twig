@@ -2,50 +2,67 @@
 {% trans_default_domain 'headway' %}
 {% import '@Headway/_macros.html.twig' as hw %}
 
-{# Headway's entry point: one sentence on how Headway is doing. It only links: every action is on the page of
-   the job or of the execution. #}
+{# Headway's day: the verdict, the runs hour by hour with the launches planned until midnight, what needs someone
+   and what goes on. It only links: every action is on the page of the job or of the execution. #}
 {% block title %}{{ 'nav.home'|trans }}{% endblock %}
 {% block crumbs %}<span class="here">headway</span>{% endblock %}
 
-{% macro time(at) %}{{ at|date(at|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'Y-m-d H:i') }}{% endmacro %}
-
-{% macro for(seconds) %}{% apply spaceless %}
-{% if seconds < 60 %}{{ 'home.running.seconds'|trans({'%count%': seconds}, 'headway') }}
-{% elseif seconds < 3600 %}{{ 'home.running.minutes'|trans({'%count%': seconds // 60}, 'headway') }}
-{% else %}{{ 'home.running.hours'|trans({'%hours%': seconds // 3600, '%minutes%': '%02d'|format((seconds % 3600) // 60)}, 'headway') }}{% endif %}
-{% endapply %}{% endmacro %}
+{% macro time(at) %}{{ at|date(at|date('Y-m-d') == 'now'|date('Y-m-d') ? 'H:i' : 'd/m H:i') }}{% endmacro %}
 
 {% block body %}
 {% import _self as home %}
-<div class="hw-hello-live">{{ sy_live() }}</div>
-
-<div data-refresh-region="home" class="hw-hello {{ status.state }}">
-{{ sy_mark('headway', 56) }}
-
-{% if status.state == 'failing' %}
-<h1>{{ 'home.failing.title'|trans({'%count%': status.problems|length}) }}</h1>
-<p class="hw-hello-text">{{ 'home.failing.since'|trans({'%time%': home.time(status.failingSince)}) }}</p>
-<ul class="hw-hello-list">
-{% for problem in status.problems %}
-<li><a href="{{ problem.url }}"><strong>{{ problem.label }}</strong>{% if problem.detail %}<span class="what">{{ problem.detail }}</span>{% endif %}<span class="at">{{ home.time(problem.at) }}</span></a></li>
-{% endfor %}
-</ul>
-<p><a class="sy-btn pri" href="{{ status.screen }}">{{ 'home.failing.see'|trans }} →</a></p>
-
-{% elseif status.state == 'running' %}
-<h1>{{ 'home.running.title'|trans }}</h1>
-<p class="hw-hello-text"><a href="{{ path('headway_execution', {id: status.run.id}) }}">{{ status.runLabel }}</a> {{ 'home.running.since'|trans({'%duration%': home.for(status.runSeconds)}) }}
-{% if status.runningCount > 1 %}<a href="{{ path('headway_executions', {status: 'running'}) }}">{{ 'home.running.others'|trans({'%count%': status.runningCount - 1}) }}</a>{% endif %}</p>
-
+{% set pulse = status.pulse %}
+<div class="sy-day">
+<header class="sy-verdict">
+<div data-refresh-region="home-verdict">
+{% if status.state == 'failing' or status.state == 'late' %}
+<h1 class="{{ status.state == 'failing' ? 'bad' : 'warning' }}">{{ ('home.' ~ status.state ~ '.title')|trans({'%count%': status.verdictCount}) }}</h1>
+<p>{{ 'home.since'|trans({'%time%': home.time(status.since)}) }} {{ 'home.today'|trans({'%count%': pulse.total, '%runs%': pulse.total|sy_number}) }}{{ 'home.going'|trans({'%count%': status.runningCount}) }}</p>
 {% elseif status.state == 'empty' %}
 <h1>{{ 'home.empty.title'|trans }}</h1>
-<p class="hw-hello-text">{{ 'home.empty.text'|trans }}</p>
-
+<p>{{ 'home.empty.text'|trans }}</p>
 {% else %}
 <h1>{{ 'home.calm.title'|trans }}</h1>
-<p class="hw-hello-text">{{ 'home.calm.text'|trans }}
+<p>{{ 'home.calm.text'|trans }} {{ 'home.today'|trans({'%count%': pulse.total, '%runs%': pulse.total|sy_number}) }}{{ 'home.going'|trans({'%count%': status.runningCount}) }}
 {% if status.nextJob %}{{ 'home.calm.next'|trans }} <a href="{{ path('headway_job', {id: status.nextJob.id}) }}">{{ status.nextJob.label }}</a> {{ 'home.calm.at'|trans({'%time%': home.time(status.nextAt), '%until%': hw.until(status.nextLeft)}) }}{% else %}{{ 'home.calm.nothing_planned'|trans }}{% endif %}</p>
 {% endif %}
-{% if status.state != 'empty' %}<p class="hw-hello-more"><a href="{{ path('headway_today') }}">{{ 'home.day'|trans }} →</a></p>{% endif %}
+</div>
+{{ sy_live('standard', {key: 'headway-home'}) }}
+</header>
+
+<section class="sy-panel" data-refresh-region="home-day">
+<div class="sy-ph"><h2>{{ 'home.day.title'|trans }} <small>{{ 'home.day.sub'|trans }}</small></h2>{% if pulse.peak %}<span class="sub">{{ 'home.day.peak'|trans({'%count%': pulse.peak.count|sy_number, '%time%': '%02d:00'|format(pulse.peak.hour)}) }}</span>{% endif %}<a class="more" href="{{ path('headway_today') }}">{{ 'home.day.more'|trans }} →</a></div>
+{{ sy_pulse(pulse, {label: 'home.day.label'|trans({'%count%': pulse.total, '%failed%': pulse.failures, '%planned%': pulse.plannedLater})}) }}
+</section>
+
+<div class="sy-split even" data-refresh-region="home-lists">
+<section class="sy-panel">
+<div class="sy-ph"><h2>{{ 'home.todo.title'|trans }}{% if status.problems|length > 0 %} <small>{{ status.problems|length }}</small>{% endif %}</h2></div>
+{% if status.problems is empty %}
+<p class="sy-empty">{{ 'home.todo.none'|trans }}{% if status.recoveredToday > 0 %} {{ 'home.todo.recovered'|trans({'%count%': status.recoveredToday}) }}{% endif %}</p>
+{% else %}
+<div class="sy-feed big">
+{% for problem in status.shownProblems %}
+<a class="sy-feed-row" href="{{ problem.url }}"><span class="sy-dot {{ problem.tone }}" aria-hidden="true"></span><span><b>{{ problem.label }}</b>{% if problem.detail %}<span class="what" title="{{ problem.detail }}">{{ problem.detail }}</span>{% endif %}</span><time datetime="{{ problem.at|date('c') }}">{{ home.time(problem.at) }}</time></a>
+{% endfor %}
+</div>
+<a class="sy-feed-more" href="{{ path('headway_jobs') }}">{{ 'home.todo.more'|trans({'%count%': status.problems|length}) }} →</a>
+{% endif %}
+</section>
+
+<section class="sy-panel">
+<div class="sy-ph"><h2>{{ 'home.now.title'|trans }}</h2></div>
+{% if status.rows is empty %}
+<p class="sy-empty">{{ 'home.now.none'|trans }}</p>
+{% else %}
+<div class="sy-feed big">
+{% for row in status.rows %}
+<a class="sy-feed-row" href="{{ row.url }}"><span class="sy-dot {{ row.tone }}" aria-hidden="true"></span><span><b>{{ row.name }}</b><span class="what">{{ row.what }}</span></span>{% if row.at %}<time datetime="{{ row.at|date('c') }}">{{ home.time(row.at) }}</time>{% else %}<span></span>{% endif %}</a>
+{% endfor %}
+</div>
+{% endif %}
+<a class="sy-feed-more" href="{{ path('headway_executions') }}">{{ 'home.now.more'|trans }} →</a>
+</section>
+</div>
 </div>
 {% endblock %}

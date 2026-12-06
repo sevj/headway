@@ -7,8 +7,12 @@ namespace Headway\Execution\Doctrine;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
+use Headway\Execution\ByHour;
 use Headway\Execution\Execution;
 use Headway\Execution\ExecutionBatchInterface;
 use Headway\Execution\ExecutionStatus;
@@ -363,6 +367,28 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
             [$this->time($from), $this->time($to), $quietJobs, ExecutionStatus::Succeeded->value],
             [Types::STRING, Types::STRING, ArrayParameterType::STRING, Types::STRING],
         ));
+    }
+
+    public function countByHour(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        // The hour as the database writes it, so the rows are grouped there: one row per hour, not per execution.
+        $hour = match (true) {
+            $platform instanceof PostgreSQLPlatform => "TO_CHAR(scheduled_at, 'YYYY-MM-DD HH24')",
+            $platform instanceof AbstractMySQLPlatform => "DATE_FORMAT(scheduled_at, '%Y-%m-%d %H')",
+            $platform instanceof SQLitePlatform => "strftime('%Y-%m-%d %H', scheduled_at)",
+            default => 'SUBSTR(CAST(scheduled_at AS CHAR(19)), 1, 13)',
+        };
+        $byHour = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT '.$hour.' AS hour_at, COUNT(*) AS n, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS failed FROM '.$this->executions.' WHERE scheduled_at >= ? AND scheduled_at < ? AND status IN (?) GROUP BY '.$hour,
+            [ExecutionStatus::Failed->value, $this->time($from), $this->time($to), array_map(static fn (ExecutionStatus $status): string => $status->value, ByHour::COUNTED)],
+            [Types::STRING, Types::STRING, Types::STRING, ArrayParameterType::STRING],
+        ) as $row) {
+            $byHour[$this->string($row['hour_at'])] = [(int) $this->string($row['n']), (int) $this->string($row['failed'])];
+        }
+
+        return $byHour;
     }
 
     public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50, int $offset = 0): array

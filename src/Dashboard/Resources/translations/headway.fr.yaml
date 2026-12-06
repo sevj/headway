@@ -303,15 +303,11 @@ job_new:
 home:
     failing:
         title: '{1}Un échec.|{2}Deux échecs.|{3}Trois échecs.|{4}Quatre échecs.|{5}Cinq échecs.|]5,Inf[%count% échecs.'
-        since: Depuis %time%.
-        see: Voir les échecs
-    running:
-        title: Ça tourne.
-        since: 'tourne depuis %duration%.'
-        seconds: '%count% s'
-        minutes: '%count% min'
-        hours: '%hours% h %minutes%'
-        others: '{1}Une autre exécution en cours.|]1,Inf[%count% autres exécutions en cours.'
+    late:
+        title: '{1}Un job en retard ou bloqué.|]1,Inf[%count% jobs en retard ou bloqués.'
+    since: Depuis %time%.
+    today: '{0}Aucune exécution aujourd''hui|{1}Une exécution aujourd''hui|]1,Inf[%runs% exécutions aujourd''hui'
+    going: '{0}.|{1}, une en cours.|]1,Inf[, %count% en cours.'
     calm:
         title: Tout roule.
         text: Aucun job en échec.
@@ -321,7 +317,26 @@ home:
     empty:
         title: Rien de planifié.
         text: Aucun job déclaré pour l'instant.
-    day: La journée, heure par heure
+    day:
+        title: Aujourd'hui
+        sub: exécutions par heure · en rouge, les échecs · en clair, le prévu
+        peak: pic de %count% à %time%
+        label: '{0}Aucune exécution depuis minuit, %planned% prévues d''ici minuit.|{1}Une exécution depuis minuit, %failed% en échec, %planned% prévues d''ici minuit.|]1,Inf[%count% exécutions depuis minuit, %failed% en échec, %planned% prévues d''ici minuit.'
+        more: La journée, job par job
+    todo:
+        title: À traiter
+        none: Rien à traiter.
+        recovered: '{1}L''échec du jour a été suivi d''un succès.|]1,Inf[Les %count% échecs du jour ont chacun été suivis d''un succès.'
+        more: Les jobs, ceux à traiter d'abord
+    now:
+        title: En ce moment
+        none: Aucune exécution pour l'instant.
+        more: Toutes les exécutions
+    duration:
+        milliseconds: '%count% ms'
+        seconds: '%count% s'
+        minutes: '%count% min'
+        hours: '%hours% h %minutes%'
 alert:
     job_failed: Un lancement de job a échoué
     job_missed: Un lancement de job n'a pas démarré

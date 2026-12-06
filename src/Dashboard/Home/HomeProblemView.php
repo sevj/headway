@@ -5,22 +5,19 @@ declare(strict_types=1);
 namespace Headway\Dashboard\Home;
 
 /**
- * One thing the home page names when Headway is not fine: a job whose last run failed, or a critical check.
+ * One thing the home page lists to handle: a job whose last run failed (bad), one whose last run did not start or
+ * runs past its maximum duration (warning), or a critical check (bad).
  *
  * @internal
  */
 final readonly class HomeProblemView
 {
-    /**
-     * @param string $url    the page of this one thing
-     * @param string $screen the screen that lists all the things of its kind
-     */
     public function __construct(
         private string $label,
         private ?string $detail,
         private \DateTimeImmutable $at,
         private string $url,
-        private string $screen,
+        private string $tone = 'bad',
     ) {
     }
 
@@ -44,8 +41,8 @@ final readonly class HomeProblemView
         return $this->url;
     }
 
-    public function screen(): string
+    public function tone(): string
     {
-        return $this->screen;
+        return $this->tone;
     }
 }

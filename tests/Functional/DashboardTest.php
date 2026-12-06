@@ -79,15 +79,18 @@ final class DashboardTest extends WebTestCase
         self::assertStringContainsString('hw-run bad', $today);
 
         $home = $this->page('/switchyard/headway/');
-        self::assertStringContainsString('data-refresh-region="home" class="hw-hello failing"', $home, 'the home page is live');
-        self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"><strong>app:import --source=erp</strong><span class="what">The ERP did not answer within 240 s</span><span class="at">[0-9 -]*14:06</span></a>#', $home, 'a failing job links to its failed execution');
-        self::assertStringContainsString('<strong>Scheduler worker</strong>', $home, 'a critical check is a failure');
-        self::assertStringNotContainsString('Follow the runs', $home, 'a missed run is not a failure');
-        self::assertStringContainsString('<a class="sy-btn pri" href="/switchyard/headway/executions?status=failed">See the failures →</a>', $home);
-        self::assertStringContainsString('<p class="hw-hello-more"><a href="/switchyard/headway/today">', $home);
+        self::assertStringContainsString('<div data-refresh-region="home-verdict">', $home, 'the home page is live');
+        self::assertSame(3, substr_count($home, 'data-refresh-region="home-'), 'the live indicator stays out of what it refreshes');
+        self::assertStringContainsString('<h1 class="bad">Two failures.</h1>', $home, 'the failed job and the critical check');
+        self::assertMatchesRegularExpression('#<a class="sy-feed-row" href="/switchyard/headway/executions/'.preg_quote($failed, '#').'"><span class="sy-dot bad" aria-hidden="true"></span><span><b>app:import --source=erp</b><span class="what" title="The ERP did not answer within 240 s">The ERP did not answer within 240 s</span></span><time datetime="[^"]+">[0-9/ ]*14:06</time></a>#', $home, 'a failing job links to its failed execution');
+        self::assertStringContainsString('<b>Scheduler worker</b>', $home, 'a critical check is a failure');
+        self::assertStringContainsString('<span class="sy-dot warning" aria-hidden="true"></span><span><b>Follow the runs</b><span class="what" title="Missed · the scheduler worker was not running">', $home, 'a missed run is late, to handle after the failures');
+        self::assertStringContainsString('<a class="sy-feed-more" href="/switchyard/headway/jobs">Jobs, those to handle first →</a>', $home);
+        self::assertMatchesRegularExpression('#<div class="sy-bars" [^>]*aria-label="2 runs since midnight, 1 failed, \d+ planned until midnight\."#', $home, 'the day hour by hour');
+        self::assertStringContainsString('<span class="later" style="--v: ', $home, 'the launches planned after the current hour');
         self::assertSame(1, substr_count($home, 'href="/switchyard/headway/today"'), 'the day, from the home page only: no Today item in the menu');
         self::assertStringContainsString('href="/switchyard/headway/jobs"', $home, 'the menu writes its links so');
-        self::assertStringNotContainsString('sy-stat', $home, 'the figures stay on their screens');
+        self::assertStringNotContainsString('sy-kpi', $home, 'no figures grid on the home page');
         self::assertStringNotContainsString('/run"', $home, 'no action from the home page');
         self::assertStringNotContainsString('/jobs/new', $home);
 
@@ -104,9 +107,10 @@ final class DashboardTest extends WebTestCase
         $this->beat();
 
         $home = $this->page('/switchyard/headway/');
-        self::assertStringContainsString('class="hw-hello calm"', $home);
         self::assertStringContainsString('<h1>All good.</h1>', $home);
-        self::assertMatchesRegularExpression('#Next launch: <a href="/switchyard/headway/jobs/[^"]+">[^<]+</a> at [0-9 -]*\d\d:\d\d, in [^.]+\.#', $home);
+        self::assertMatchesRegularExpression('#No job is failing\. No run today\.\s*Next launch: <a href="/switchyard/headway/jobs/[^"]+">[^<]+</a> at [0-9/ ]*\d\d:\d\d, in [^.]+\.#', $home);
+        self::assertStringContainsString('Nothing to handle.', $home);
+        self::assertStringContainsString('No run yet.', $home);
     }
 
     public function testTheHomePageSaysWhatIsRunning(): void
@@ -116,9 +120,9 @@ final class DashboardTest extends WebTestCase
         $this->storage->start($run, 'web-1:42');
 
         $home = $this->page('/switchyard/headway/');
-        self::assertStringContainsString('class="hw-hello running"', $home);
-        self::assertStringContainsString('<h1>Running.</h1>', $home);
-        self::assertMatchesRegularExpression('#<a href="/switchyard/headway/executions/'.preg_quote($run, '#').'">app:import --source=erp</a> has been running for \d+ (s|min)\.#', $home);
+        self::assertStringContainsString('<h1>All good.</h1>', $home);
+        self::assertStringContainsString('One run today, one going on.', $home);
+        self::assertMatchesRegularExpression('#<a class="sy-feed-row" href="/switchyard/headway/executions/'.preg_quote($run, '#').'"><span class="sy-dot running" aria-hidden="true"></span><span><b>app:import --source=erp</b><span class="what">Running · \d+ (s|min)</span></span><time#', $home);
     }
 
     private function beat(): void

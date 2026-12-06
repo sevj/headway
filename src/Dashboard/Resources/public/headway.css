@@ -46,23 +46,6 @@
   .hw-axis .hw-track > span { position: absolute; top: 6px; font: 10px var(--sy-mono); color: var(--sy-faint); transform: translateX(-50%) }
   .hw-axis .hw-track > span:first-child { transform: none }
 
-  /* Home: one sentence on how Headway is doing, large, and only links. */
-  .hw-hello-live { display: flex; justify-content: flex-end }
-  .hw-hello { display: flex; flex-direction: column; gap: 28px; max-width: 760px; min-height: 60vh; justify-content: center; padding: 0 0 8vh clamp(0px, 3vw, 40px) }
-  .hw-hello h1 { margin: 0; font-size: clamp(44px, 7vw, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.035em; color: var(--sy-text-strong) }
-  .hw-hello.failing h1 { color: var(--sy-bad) }
-  .hw-hello p { margin: 0 }
-  .hw-hello-text { font-size: 19px; line-height: 1.5; color: var(--sy-muted); max-width: 600px }
-  .hw-hello-text a { color: var(--sy-text); text-decoration: none; border-bottom: 1px solid var(--sy-edge) }
-  .hw-hello-text a:hover { color: var(--sy-accent-hover); border-color: currentColor }
-  .hw-hello-more a { font: 13px var(--sy-mono); color: var(--sy-muted); text-decoration: none }
-  .hw-hello-more a:hover { color: var(--sy-text) }
-  .hw-hello-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--sy-line); max-width: 680px }
-  .hw-hello-list a { display: flex; align-items: baseline; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--sy-line); color: var(--sy-text); text-decoration: none }
-  .hw-hello-list a:hover { background: var(--sy-row-hover) }
-  .hw-hello-list strong { font-weight: 500; font-size: 15px; white-space: nowrap }
-  .hw-hello-list .what { flex: 1; min-width: 0; font-size: 14px; color: var(--sy-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .hw-hello-list .at { margin-left: auto; font: 12px var(--sy-mono); color: var(--sy-faint) }
   .sy-legend > a { font: 12px var(--sy-mono); color: var(--sy-muted); text-decoration: none; white-space: nowrap }
   .sy-legend > a:hover { color: var(--sy-text) }
   a.sy-stat { color: inherit; text-decoration: none }

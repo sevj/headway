@@ -15,6 +15,18 @@ of `README.md` for the definition of the public API.
   `CurrentOriginProviderInterface`). Signalbox counts the job's calls on that job's link, one row per job instead of
   one per execution.
 
+### Changed
+- Headway's home page tells the day, in the form every Switchyard product now shares: the verdict (the failures, else
+  the jobs late or stuck) with the day's runs, those going on and the next launch; the runs hour by hour since
+  midnight with the failures in red and, after the current hour, the launches planned until midnight in a lighter
+  bar (switchyard-ui's `sy_pulse()`); the jobs to handle, failed first, then those whose last run did not start or
+  runs past its maximum duration, and the critical checks (five, then a link to the jobs); and, under "Right now",
+  the runs going on then the last that ended of each job. The day is counted by hour in one grouped query; the jobs'
+  last runs are those the jobs screen already reads.
+
+### Upgrade notes
+- The home page needs switchyard-ui 1.8 (`sy_pulse()`, `Switchyard\Ui\Chart\DayPulse`).
+
 ### Fixed
 - The day page no longer reads every execution of the day: a frequent job is drawn as one band from its first run,
   with only its failures on it, and the storage now leaves its other successes out of the query.

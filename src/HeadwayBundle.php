@@ -438,7 +438,6 @@ final class HeadwayBundle extends AbstractBundle
         ]);
         $services->set(HomeStatus::class)->args([
             service(Board::class),
-            service(JobCatalog::class),
             service(ExecutionStoreInterface::class),
             service(HealthChecks::class),
             service('translator'),
