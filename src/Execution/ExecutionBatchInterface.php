@@ -45,4 +45,12 @@ interface ExecutionBatchInterface
      * @return list<Execution> in the order they were scheduled
      */
     public function drawnBetween(\DateTimeImmutable $from, \DateTimeImmutable $to, array $quietJobs): array;
+
+    /**
+     * The executions scheduled between $from and $to that ran or were due to (see ByHour::COUNTED), counted by
+     * hour in UTC with how many of them failed: a day hour by hour, without reading its rows.
+     *
+     * @return array<string, array{0: int, 1: int}> [count, failed] by hour, "Y-m-d H" in UTC
+     */
+    public function countByHour(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
 }
