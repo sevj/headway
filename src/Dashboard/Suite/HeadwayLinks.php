@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard\Suite;
 
+use Headway\Execution\EndedByJob;
+use Headway\Execution\ExecutionBatchInterface;
 use Headway\Execution\ExecutionReader;
-use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
 use Headway\Execution\TargetJob;
 use Headway\Execution\TargetJobStoreInterface;
@@ -37,8 +38,6 @@ final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivity
 {
     public const string PRODUCT = 'headway';
 
-    private const array FAILED = [ExecutionStatus::Failed, ExecutionStatus::Missed, ExecutionStatus::TooLong];
-
     /**
      * @param array<string, string> $configTargets the targets headway.schedule names, by job name
      */
@@ -66,26 +65,14 @@ final readonly class HeadwayLinks implements LinkProviderInterface, LinkActivity
     public function activity(\DateTimeImmutable $since): iterable
     {
         $targets = $this->jobTargets();
-        $seen = [];
-        foreach ($this->executions->between($since, new \DateTimeImmutable('+1 minute')) as $execution) {
-            $end = null === ($targets[$execution->jobId] ?? null) ? null : self::target($targets[$execution->jobId]);
-            if (null === $end || \in_array($execution->status, [ExecutionStatus::Scheduled, ExecutionStatus::Running, ExecutionStatus::Cancelled, ExecutionStatus::SkippedOverlap], true)) {
-                continue;
+        $until = new \DateTimeImmutable('+1 minute');
+        $executions = $this->executions;
+        $ended = $executions instanceof ExecutionBatchInterface ? $executions->endedByJob($since, $until) : EndedByJob::count($executions->between($since, $until));
+        foreach ($ended as $jobId => $entry) {
+            $end = null === ($targets[$jobId] ?? null) ? null : self::target($targets[$jobId]);
+            if (null !== $end) {
+                yield new LinkActivity(new Link(self::job((string) $jobId), $end, LinkKind::Schedules, self::PRODUCT), $entry['count'], $entry['failed'], $entry['last'], $entry['lastFailed']);
             }
-            $at = $execution->finishedAt ?? $execution->scheduledAt;
-            $failed = \in_array($execution->status, self::FAILED, true);
-            $entry = $seen[$execution->jobId] ?? ['end' => $end, 'count' => 0, 'failed' => 0, 'last' => null, 'lastFailed' => null];
-            ++$entry['count'];
-            $entry['last'] = max($entry['last'], $at);
-            if ($failed) {
-                ++$entry['failed'];
-                $entry['lastFailed'] = max($entry['lastFailed'], $at);
-            }
-            $seen[$execution->jobId] = $entry;
-        }
-
-        foreach ($seen as $jobId => $entry) {
-            yield new LinkActivity(new Link(self::job($jobId), $entry['end'], LinkKind::Schedules, self::PRODUCT), $entry['count'], $entry['failed'], $entry['last'], $entry['lastFailed']);
         }
     }
 

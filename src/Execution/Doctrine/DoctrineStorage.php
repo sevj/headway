@@ -303,6 +303,27 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
         return $recent;
     }
 
+    public function endedByJob(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $failed = [ExecutionStatus::Failed->value, ExecutionStatus::Missed->value, ExecutionStatus::TooLong->value];
+        $ended = [...$failed, ExecutionStatus::Succeeded->value];
+        $byJob = [];
+        foreach ($this->connection->fetchAllAssociative(
+            \sprintf('SELECT job_id, COUNT(*) AS n, SUM(CASE WHEN status IN (?) THEN 1 ELSE 0 END) AS failed, MAX(COALESCE(finished_at, scheduled_at)) AS last_at, MAX(CASE WHEN status IN (?) THEN COALESCE(finished_at, scheduled_at) ELSE NULL END) AS last_failed_at FROM %s WHERE scheduled_at >= ? AND scheduled_at < ? AND status IN (?) GROUP BY job_id', $this->executions),
+            [$failed, $failed, $this->time($from), $this->time($to), $ended],
+            [ArrayParameterType::STRING, ArrayParameterType::STRING, Types::STRING, Types::STRING, ArrayParameterType::STRING],
+        ) as $row) {
+            $byJob[$this->string($row['job_id'])] = [
+                'count' => (int) $this->string($row['n']),
+                'failed' => (int) $this->string($row['failed']),
+                'last' => $this->read($this->string($row['last_at'])),
+                'lastFailed' => null === $row['last_failed_at'] ? null : $this->read($this->string($row['last_failed_at'])),
+            ];
+        }
+
+        return $byJob;
+    }
+
     public function lastOf(string $jobId): ?Execution
     {
         return $this->recent($jobId, 1)[0] ?? null;

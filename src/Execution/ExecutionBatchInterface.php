@@ -27,4 +27,12 @@ interface ExecutionBatchInterface
      * @return array<string, list<Execution>> by job id, newest first; a job that never ran may be left out
      */
     public function recentOfEach(array $jobIds, int $limit): array;
+
+    /**
+     * The executions scheduled between $from and $to that ended or were missed, counted by job: what went through
+     * each job's link. "last" is when the newest one ended (or was due, when it never ran).
+     *
+     * @return array<string, array{count: int, failed: int, last: \DateTimeImmutable, lastFailed: ?\DateTimeImmutable}> by job id
+     */
+    public function endedByJob(\DateTimeImmutable $from, \DateTimeImmutable $to): array;
 }
