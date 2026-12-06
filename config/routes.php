@@ -12,7 +12,8 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
  *     headway:
  *         resource: '@HeadwayBundle/config/routes.php'
  */
+// Every route carries the suite's zone and the product's name (switchyard docs/design/suite.md).
 return static function (RoutingConfigurator $routes): void {
-    $routes->import(DashboardController::class, 'attribute')->prefix('/switchyard/headway');
-    $routes->import('.', 'switchyard_ui')->prefix('/switchyard/headway');
+    $routes->import(DashboardController::class, 'attribute')->prefix('/switchyard/headway')->defaults(['_zone' => 'Switchyard', '_subzone' => 'Headway']);
+    $routes->import('.', 'switchyard_ui')->prefix('/switchyard/headway')->defaults(['_zone' => 'Switchyard', '_subzone' => 'Headway']);
 };

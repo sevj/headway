@@ -8,6 +8,10 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Added
+- Every route of Headway carries the suite's route zone in its defaults, `_zone: Switchyard` and `_subzone: Headway`, so a tool
+  that groups the application's routes, such as Hotbox, files them under Switchyard › Headway with nothing for the host to declare.
+
 ## [1.2.1] - 2026-12-04
 
 ### Changed
