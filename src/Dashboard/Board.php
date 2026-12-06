@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Headway\Dashboard;
 
+use Headway\Execution\DrawnBetween;
 use Headway\Execution\Execution;
+use Headway\Execution\ExecutionBatchInterface;
 use Headway\Execution\ExecutionReader;
 use Headway\Execution\ExecutionStatus;
 use Headway\Execution\ExecutionStoreInterface;
@@ -130,6 +132,44 @@ final readonly class Board
         }
 
         return ['jobs' => \count($jobs), 'paused' => $count, 'next' => $next];
+    }
+
+    /**
+     * The launches planned from the next hour to midnight, by hour of the day (0 to 23), for the paused jobs left
+     * out. A job that runs every few minutes is counted from its interval rather than launch by launch: one every
+     * ten seconds would otherwise compute thousands of dates.
+     *
+     * @return array<int, int>
+     */
+    public function plannedByHour(\DateTimeImmutable $now): array
+    {
+        $from = $now->setTime((int) $now->format('G'), 0)->modify('+1 hour');
+        $end = $now->setTime(0, 0)->modify('+1 day');
+        $paused = $this->states->paused();
+        $planned = [];
+        foreach ($from < $end ? $this->catalog->jobs() : [] as $job) {
+            if (isset($paused[$job->id])) {
+                continue;
+            }
+            $interval = $this->interval($job);
+            if ($interval <= self::FREQUENT) {
+                for ($hour = $from; $hour < $end; $hour = $hour->modify('+1 hour')) {
+                    $planned[(int) $hour->format('G')] = ($planned[(int) $hour->format('G')] ?? 0) + intdiv(3600, max(1, $interval));
+                }
+                continue;
+            }
+            // The trigger gives the run after a time: starting a second early keeps a launch on the hour.
+            $at = $from->modify('-1 second');
+            while (null !== $at = $job->trigger->getNextRunDate($at)) {
+                if ($at >= $end) {
+                    break;
+                }
+                $hour = (int) $at->setTimezone($now->getTimezone())->format('G');
+                $planned[$hour] = ($planned[$hour] ?? 0) + 1;
+            }
+        }
+
+        return $planned;
     }
 
     /**
@@ -275,8 +315,10 @@ final readonly class Board
         $length = (float) ($end->getTimestamp() - $day->getTimestamp());
         $at = static fn (\DateTimeImmutable $time): float => round(100 * ($time->getTimestamp() - $day->getTimestamp()) / $length, 3);
 
+        // A frequent job's successes draw nothing but its band: the store leaves them out, except the first.
+        $quiet = array_values(array_map(static fn (Job $job): string => $job->id, array_filter([...$this->catalog->jobs()], $this->isFrequent(...))));
         $byJob = [];
-        foreach ($this->executions->between($day, $end) as $execution) {
+        foreach ($this->executions instanceof ExecutionBatchInterface ? $this->executions->drawnBetween($day, $end, $quiet) : DrawnBetween::filter($this->executions->between($day, $end), $quiet) as $execution) {
             $byJob[$execution->jobId][] = $execution;
         }
         $paused = $this->states->paused();

@@ -7,8 +7,12 @@ namespace Headway\Execution\Doctrine;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
+use Headway\Execution\ByHour;
 use Headway\Execution\Execution;
 use Headway\Execution\ExecutionBatchInterface;
 use Headway\Execution\ExecutionStatus;
@@ -28,8 +32,9 @@ use Headway\Job\PolicySourceInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Uid\Ulid;
+use Symfony\Contracts\Service\ResetInterface;
 
-final readonly class DoctrineStorage implements ExecutionStoreInterface, ExecutionBatchInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface, JobLockStoreInterface
+final readonly class DoctrineStorage implements ExecutionStoreInterface, ExecutionBatchInterface, JobStateStoreInterface, TargetJobStoreInterface, PolicySourceInterface, JobLockStoreInterface, ResetInterface
 {
     private const string FORMAT = 'Y-m-d H:i:s';
 
@@ -44,6 +49,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
     private string $workers;
     private \DateTimeZone $utc;
     private HeadwaySchema $schema;
+    private Readings $readings;
 
     public function __construct(
         private Connection $connection,
@@ -59,10 +65,17 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
         $this->locks = $tablePrefix.'lock';
         $this->workers = $tablePrefix.'worker';
         $this->utc = new \DateTimeZone('UTC');
+        $this->readings = new Readings();
+    }
+
+    public function reset(): void
+    {
+        $this->readings->forget();
     }
 
     public function enqueue(string $jobId, string $schedule, Trigger $trigger, \DateTimeImmutable $scheduledAt, ?string $operator = null, array $parameters = []): string
     {
+        $this->readings->forget();
         $id = (string) new Ulid();
         $this->connection->insert($this->executions, [
             'id' => $id,
@@ -81,6 +94,8 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function start(string $executionId, string $worker): bool
     {
+        $this->readings->forget();
+
         return 1 === $this->connection->update($this->executions, [
             'status' => ExecutionStatus::Running->value,
             'started_at' => $this->time($this->clock->now()),
@@ -97,6 +112,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function finish(string $executionId, Outcome $outcome): void
     {
+        $this->readings->forget();
         $now = $this->clock->now();
         $started = $this->connection->fetchOne(\sprintf('SELECT started_at FROM %s WHERE id = ?', $this->executions), [$executionId]);
         $duration = \is_string($started) ? (int) round(((float) $now->format('U.u') - (float) $this->read($started)->format('U.u')) * 1000) : null;
@@ -115,6 +131,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function skipOverlap(string $executionId, string $note): void
     {
+        $this->readings->forget();
         $this->connection->update($this->executions, [
             'status' => ExecutionStatus::SkippedOverlap->value,
             'finished_at' => $this->time($this->clock->now()),
@@ -124,6 +141,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function cancel(string $executionId, string $note): void
     {
+        $this->readings->forget();
         $this->connection->update($this->executions, [
             'status' => ExecutionStatus::Cancelled->value,
             'finished_at' => $this->time($this->clock->now()),
@@ -133,6 +151,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function cancelByOperator(string $executionId, string $operator): bool
     {
+        $this->readings->forget();
         $execution = $this->get($executionId);
         if (null === $execution || !$execution->isCancellable()) {
             return false;
@@ -148,6 +167,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function attachStarted(string $executionId, string $reference): void
     {
+        $this->readings->forget();
         $this->connection->update($this->executions, ['started_ref' => mb_substr($reference, 0, 255)], ['id' => $executionId]);
     }
 
@@ -217,6 +237,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function recordMissed(string $jobId, string $schedule, \DateTimeImmutable $scheduledAt, ?\DateTimeImmutable $previousOccurrence, string $note): void
     {
+        $this->readings->forget();
         if (null !== $previousOccurrence) {
             $extended = $this->connection->executeStatement(
                 \sprintf('UPDATE %s SET missed_count = missed_count + 1, missed_until = ? WHERE job_id = ? AND status = ? AND missed_until = ?', $this->executions),
@@ -286,6 +307,27 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
         return $recent;
     }
 
+    public function endedByJob(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $failed = [ExecutionStatus::Failed->value, ExecutionStatus::Missed->value, ExecutionStatus::TooLong->value];
+        $ended = [...$failed, ExecutionStatus::Succeeded->value];
+        $byJob = [];
+        foreach ($this->connection->fetchAllAssociative(
+            \sprintf('SELECT job_id, COUNT(*) AS n, SUM(CASE WHEN status IN (?) THEN 1 ELSE 0 END) AS failed, MAX(COALESCE(finished_at, scheduled_at)) AS last_at, MAX(CASE WHEN status IN (?) THEN COALESCE(finished_at, scheduled_at) ELSE NULL END) AS last_failed_at FROM %s WHERE scheduled_at >= ? AND scheduled_at < ? AND status IN (?) GROUP BY job_id', $this->executions),
+            [$failed, $failed, $this->time($from), $this->time($to), $ended],
+            [ArrayParameterType::STRING, ArrayParameterType::STRING, Types::STRING, Types::STRING, ArrayParameterType::STRING],
+        ) as $row) {
+            $byJob[$this->string($row['job_id'])] = [
+                'count' => (int) $this->string($row['n']),
+                'failed' => (int) $this->string($row['failed']),
+                'last' => $this->read($this->string($row['last_at'])),
+                'lastFailed' => null === $row['last_failed_at'] ? null : $this->read($this->string($row['last_failed_at'])),
+            ];
+        }
+
+        return $byJob;
+    }
+
     public function lastOf(string $jobId): ?Execution
     {
         return $this->recent($jobId, 1)[0] ?? null;
@@ -312,6 +354,41 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
             \sprintf('SELECT * FROM %s WHERE scheduled_at >= ? AND scheduled_at < ? ORDER BY scheduled_at, id', $this->executions),
             [$this->time($from), $this->time($to)],
         ));
+    }
+
+    public function drawnBetween(\DateTimeImmutable $from, \DateTimeImmutable $to, array $quietJobs): array
+    {
+        if ([] === $quietJobs) {
+            return $this->between($from, $to);
+        }
+
+        return array_map($this->hydrate(...), $this->connection->fetchAllAssociative(
+            \sprintf('SELECT * FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY scheduled_at, id) AS job_position FROM %s e WHERE scheduled_at >= ? AND scheduled_at < ?) drawn WHERE job_id NOT IN (?) OR status <> ? OR job_position = 1 ORDER BY scheduled_at, id', $this->executions),
+            [$this->time($from), $this->time($to), $quietJobs, ExecutionStatus::Succeeded->value],
+            [Types::STRING, Types::STRING, ArrayParameterType::STRING, Types::STRING],
+        ));
+    }
+
+    public function countByHour(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        // The hour as the database writes it, so the rows are grouped there: one row per hour, not per execution.
+        $hour = match (true) {
+            $platform instanceof PostgreSQLPlatform => "TO_CHAR(scheduled_at, 'YYYY-MM-DD HH24')",
+            $platform instanceof AbstractMySQLPlatform => "DATE_FORMAT(scheduled_at, '%Y-%m-%d %H')",
+            $platform instanceof SQLitePlatform => "strftime('%Y-%m-%d %H', scheduled_at)",
+            default => 'SUBSTR(CAST(scheduled_at AS CHAR(19)), 1, 13)',
+        };
+        $byHour = [];
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT '.$hour.' AS hour_at, COUNT(*) AS n, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS failed FROM '.$this->executions.' WHERE scheduled_at >= ? AND scheduled_at < ? AND status IN (?) GROUP BY '.$hour,
+            [ExecutionStatus::Failed->value, $this->time($from), $this->time($to), array_map(static fn (ExecutionStatus $status): string => $status->value, ByHour::COUNTED)],
+            [Types::STRING, Types::STRING, Types::STRING, ArrayParameterType::STRING],
+        ) as $row) {
+            $byHour[$this->string($row['hour_at'])] = [(int) $this->string($row['n']), (int) $this->string($row['failed'])];
+        }
+
+        return $byHour;
     }
 
     public function search(\DateTimeImmutable $since, ?ExecutionStatus $status = null, ?string $jobId = null, array $quietJobs = [], int $limit = 50, int $offset = 0): array
@@ -375,6 +452,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function markMissed(string $executionId, string $note): void
     {
+        $this->readings->forget();
         $this->connection->update($this->executions, [
             'status' => ExecutionStatus::Missed->value,
             'note' => $note,
@@ -383,6 +461,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function markOverran(string $executionId): void
     {
+        $this->readings->forget();
         $this->connection->update($this->executions, [
             'status' => ExecutionStatus::TooLong->value,
             'overran' => true,
@@ -390,6 +469,14 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
     }
 
     public function countByStatus(\DateTimeImmutable $since): array
+    {
+        return $this->readings->get('status:'.$this->time($since), fn (): array => $this->readCountByStatus($since));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function readCountByStatus(\DateTimeImmutable $since): array
     {
         $counts = [];
         foreach ($this->connection->fetchAllKeyValue(
@@ -421,6 +508,8 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function prune(\DateTimeImmutable $before, \DateTimeImmutable $failuresBefore): int
     {
+        $this->readings->forget();
+
         return (int) $this->connection->executeStatement(
             \sprintf('DELETE FROM %s WHERE (status IN (?, ?, ?) AND scheduled_at < ?) OR (status IN (?, ?) AND scheduled_at < ?)', $this->executions),
             [
@@ -432,6 +521,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function pause(string $jobId, string $by): void
     {
+        $this->readings->forget();
         $values = ['paused' => true, 'paused_at' => $this->time($this->clock->now()), 'paused_by' => mb_substr($by, 0, 190)];
         $types = ['paused' => Types::BOOLEAN];
         if (0 === $this->connection->update($this->overrides, $values, ['job_id' => $jobId], $types)) {
@@ -441,6 +531,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function resume(string $jobId): void
     {
+        $this->readings->forget();
         $this->connection->update($this->overrides, ['paused' => false, 'paused_at' => null, 'paused_by' => null], ['job_id' => $jobId], ['paused' => Types::BOOLEAN]);
     }
 
@@ -450,6 +541,14 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
     }
 
     public function paused(): array
+    {
+        return $this->readings->get('paused', $this->readPaused(...));
+    }
+
+    /**
+     * @return array<string, array{paused_at: \DateTimeImmutable, paused_by: string}>
+     */
+    private function readPaused(): array
     {
         $paused = [];
         foreach ($this->connection->fetchAllAssociative(\sprintf('SELECT job_id, paused_at, paused_by FROM %s WHERE paused = ?', $this->overrides), [true], [Types::BOOLEAN]) as $row) {
@@ -461,6 +560,7 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
 
     public function beat(string $schedule, string $worker): void
     {
+        $this->readings->forget();
         $values = ['beat_at' => $this->time($this->clock->now()), 'worker' => mb_substr($worker, 0, 190)];
         if (0 === $this->connection->update($this->heartbeats, $values, ['schedule_name' => $schedule])) {
             $this->connection->insert($this->heartbeats, ['schedule_name' => $schedule, ...$values]);
@@ -468,6 +568,14 @@ final readonly class DoctrineStorage implements ExecutionStoreInterface, Executi
     }
 
     public function heartbeats(): array
+    {
+        return $this->readings->get('heartbeats', $this->readHeartbeats(...));
+    }
+
+    /**
+     * @return array<string, array{at: \DateTimeImmutable, worker: string}>
+     */
+    private function readHeartbeats(): array
     {
         $beats = [];
         foreach ($this->connection->fetchAllAssociative(\sprintf('SELECT schedule_name, beat_at, worker FROM %s', $this->heartbeats)) as $row) {

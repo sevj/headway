@@ -8,6 +8,36 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+### Added
+- Every route of Headway carries the suite's route zone in its defaults, `_zone: Switchyard` and `_subzone: Headway`, so a tool
+  that groups the application's routes, such as Hotbox, files them under Switchyard › Headway with nothing for the host to declare.
+- With switchyard-contracts 1.7, a job execution's cause also names the job it belongs to (`headway:job:{id}`,
+  `CurrentOriginProviderInterface`). Signalbox counts the job's calls on that job's link, one row per job instead of
+  one per execution.
+
+### Changed
+- Headway's home page tells the day, in the form every Switchyard product now shares: the verdict (the failures, else
+  the jobs late or stuck) with the day's runs, those going on and the next launch; the runs hour by hour since
+  midnight with the failures in red and, after the current hour, the launches planned until midnight in a lighter
+  bar (switchyard-ui's `sy_pulse()`); the jobs to handle, failed first, then those whose last run did not start or
+  runs past its maximum duration, and the critical checks (five, then a link to the jobs); and, under "Right now",
+  the runs going on then the last that ended of each job. The day is counted by hour in one grouped query; the jobs'
+  last runs are those the jobs screen already reads.
+
+### Upgrade notes
+- The home page needs switchyard-ui 1.8 (`sy_pulse()`, `Switchyard\Ui\Chart\DayPulse`).
+
+### Fixed
+- The day page no longer reads every execution of the day: a frequent job is drawn as one band from its first run,
+  with only its failures on it, and the storage now leaves its other successes out of the query.
+- A Headway page no longer reads the day's counts, the paused jobs and the heartbeats twice, once for itself and once
+  for the product's health in the suite's shell: the storage keeps what it read for the request (a write, the end of
+  the request or five seconds forget it).
+- The suite's link activity (general page, partner page, yard plan) counts each job's executions in the database
+  instead of reading every execution of the hour: some 500 rows on the demo.
+
 ## [1.2.1] - 2026-12-04
 
 ### Changed

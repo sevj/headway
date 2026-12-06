@@ -16,14 +16,26 @@ final class ExecutionInProgress implements ResetInterface
 {
     private ?string $executionId = null;
 
-    public function start(string $executionId): void
+    private ?string $jobId = null;
+
+    public function start(string $executionId, ?string $jobId = null): void
     {
         $this->executionId = $executionId;
+        $this->jobId = $jobId;
     }
 
     public function end(): void
     {
         $this->executionId = null;
+        $this->jobId = null;
+    }
+
+    /**
+     * The job of the execution running, when the worker named it.
+     */
+    public function job(): ?string
+    {
+        return $this->jobId;
     }
 
     public function current(): ?string
