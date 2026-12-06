@@ -11,6 +11,9 @@ of `README.md` for the definition of the public API.
 ### Added
 - Every route of Headway carries the suite's route zone in its defaults, `_zone: Switchyard` and `_subzone: Headway`, so a tool
   that groups the application's routes, such as Hotbox, files them under Switchyard › Headway with nothing for the host to declare.
+- With switchyard-contracts 1.7, a job execution's cause also names the job it belongs to (`headway:job:{id}`,
+  `CurrentOriginProviderInterface`). Signalbox counts the job's calls on that job's link, one row per job instead of
+  one per execution.
 
 ## [1.2.1] - 2026-12-04
 

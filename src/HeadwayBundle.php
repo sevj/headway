@@ -56,6 +56,7 @@ use Headway\Job\PolicyResolver;
 use Headway\Job\TargetRegistry;
 use Headway\Runtime\ExecutionCause;
 use Headway\Runtime\ExecutionInProgress;
+use Headway\Runtime\ExecutionOriginCause;
 use Headway\Runtime\MessageRunner;
 use Headway\Runtime\RunJob;
 use Headway\Runtime\RunJobHandler;
@@ -66,6 +67,7 @@ use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
 use Headway\Schedule\SchedulableCommandsPass;
 use Switchyard\Contracts\Correlation\CurrentCauseProviderInterface;
+use Switchyard\Contracts\Link\CurrentOriginProviderInterface;
 use Switchyard\Contracts\Link\LinkProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
 use Switchyard\Contracts\Schedule\RecurringTaskProviderInterface;
@@ -373,7 +375,9 @@ final class HeadwayBundle extends AbstractBundle
             ->tag('messenger.message_handler', ['handles' => RunJob::class]);
         $services->set(ExecutionInProgress::class)->tag('kernel.reset', ['method' => 'reset']);
         if (interface_exists(CurrentCauseProviderInterface::class)) {
-            $services->set(ExecutionCause::class)->args([service(ExecutionInProgress::class)])->tag('switchyard.cause_provider');
+            // With the declared end of the execution's job when the contracts know it: its sends count on that link.
+            $services->set(ExecutionCause::class, interface_exists(CurrentOriginProviderInterface::class) ? ExecutionOriginCause::class : ExecutionCause::class)
+                ->args([service(ExecutionInProgress::class)])->tag('switchyard.cause_provider');
         }
 
         $services->set(Detector::class)->args([

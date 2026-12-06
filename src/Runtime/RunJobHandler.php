@@ -88,7 +88,7 @@ final readonly class RunJobHandler
             if (!$this->executions->start($run->executionId, WorkerName::current())) {
                 return;
             }
-            $this->inProgress?->start($run->executionId);
+            $this->inProgress?->start($run->executionId, $job->id);
             try {
                 $outcome = $this->runner->run($run->executionId, $job->schedule, $message, $run->scheduledAt, $run->parameters);
             } finally {
