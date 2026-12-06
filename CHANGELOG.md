@@ -15,6 +15,11 @@ of `README.md` for the definition of the public API.
   `CurrentOriginProviderInterface`). Signalbox counts the job's calls on that job's link, one row per job instead of
   one per execution.
 
+### Fixed
+- A Headway page no longer reads the day's counts, the paused jobs and the heartbeats twice, once for itself and once
+  for the product's health in the suite's shell: the storage keeps what it read for the request (a write, the end of
+  the request or five seconds forget it).
+
 ## [1.2.1] - 2026-12-04
 
 ### Changed

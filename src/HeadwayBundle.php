@@ -314,7 +314,7 @@ final class HeadwayBundle extends AbstractBundle
             service('clock'),
             $config['table_prefix'],
             service(HeadwaySchema::class),
-        ]);
+        ])->tag('kernel.reset', ['method' => 'reset']);
         $services->alias(ExecutionStoreInterface::class, DoctrineStorage::class);
         $services->alias(JobStateStoreInterface::class, DoctrineStorage::class);
         $services->alias(TargetJobStoreInterface::class, DoctrineStorage::class);
