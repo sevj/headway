@@ -23,6 +23,8 @@ use Headway\Dashboard\DashboardController;
 use Headway\Dashboard\HeadwayReferenceResolver;
 use Headway\Dashboard\Home\HomeStatus;
 use Headway\Dashboard\JobGroups;
+use Headway\Dashboard\Mcp\ListExecutionsTool;
+use Headway\Dashboard\Mcp\ListJobsTool;
 use Headway\Dashboard\Suite\HeadwayActivity;
 use Headway\Dashboard\Suite\HeadwayAlertTypes;
 use Headway\Dashboard\Suite\HeadwayHealth;
@@ -77,6 +79,7 @@ use Switchyard\Contracts\Signal\AlertTypeProviderInterface;
 use Switchyard\Kit\Health\HealthCheckProviderInterface;
 use Switchyard\Kit\Health\ProductHealthDetailsProviderInterface;
 use Switchyard\Kit\Link\LinkCauseResolverInterface;
+use Switchyard\Kit\Mcp\AgentToolInterface;
 use Switchyard\Kit\Product\ProductInterface;
 use Switchyard\Ui\Form\FormGuard;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
@@ -504,6 +507,13 @@ final class HeadwayBundle extends AbstractBundle
             $services->set(HeadwayHealthDetails::class)->args([service(Board::class), service('translator')])->tag('switchyard.health_details');
         }
         $services->set(HeadwayNavigation::class)->args([service(Board::class)])->tag('switchyard.navigation');
+
+        // Agents read the jobs and their runs through the suite's MCP server (switchyard-kit 1.10): the tools link to
+        // these screens.
+        if (interface_exists(AgentToolInterface::class)) {
+            $services->set(ListJobsTool::class)->args([service(Board::class), service('router')])->tag('switchyard.agent_tool');
+            $services->set(ListExecutionsTool::class)->args([service(ExecutionStoreInterface::class), service('router')])->tag('switchyard.agent_tool');
+        }
 
         if (true === $builder->getParameter(self::SECURITY)) {
             $services->set(AccessVoter::class)->args([service('security.access.decision_manager')])->tag('security.voter');
