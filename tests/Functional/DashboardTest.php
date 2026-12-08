@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace Headway\Tests\Functional;
 
+use Headway\Dashboard\Board;
+use Headway\Dashboard\Mcp\ListExecutionsTool;
+use Headway\Dashboard\Mcp\ListJobsTool;
 use Headway\Execution\Doctrine\DoctrineStorage;
 use Headway\Execution\Outcome;
 use Headway\Execution\TargetJob;
 use Headway\Execution\Trigger;
 use Headway\Job\Policies;
 use Psr\Cache\CacheItemPoolInterface;
+use Switchyard\Kit\Mcp\AgentToolArguments;
+use Switchyard\Kit\Mcp\AgentToolContext;
+use Switchyard\Kit\Mcp\AgentToolFailure;
+use Switchyard\Kit\Mcp\AgentToolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 final class DashboardTest extends WebTestCase
 {
@@ -139,7 +147,7 @@ final class DashboardTest extends WebTestCase
         $id = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Manual, new \DateTimeImmutable('2026-11-28 14:00', new \DateTimeZone('UTC')));
         $catalog = self::getContainer()->get(\Headway\Job\JobCatalog::class);
         $router = self::getContainer()->get('router');
-        \assert($catalog instanceof \Headway\Job\JobCatalog && $router instanceof \Symfony\Component\Routing\Generator\UrlGeneratorInterface);
+        \assert($catalog instanceof \Headway\Job\JobCatalog && $router instanceof UrlGeneratorInterface);
         $resolver = new \Headway\Dashboard\HeadwayReferenceResolver(new \Headway\Execution\ExecutionReader($this->storage), $catalog, $router);
 
         $resolved = $resolver->resolve(new \Switchyard\Contracts\Reference\ObjectReference('headway', 'execution', $id));
@@ -301,6 +309,43 @@ final class DashboardTest extends WebTestCase
         self::assertSame('0 * * * *', $saved?->schedule);
         self::assertSame(['channel' => 'amazon'], $saved->parameters);
         self::assertStringContainsString('every hour at :00', $this->page('/switchyard/headway/jobs/screen:sync_hourly'));
+    }
+
+    public function testAnAgentGoesFromAFailingJobToItsRunAndWhatItStarted(): void
+    {
+        if (!interface_exists(AgentToolInterface::class)) {
+            self::markTestSkipped('The agent tools need switchyard-kit 1.10.');
+        }
+        $utc = new \DateTimeZone('UTC');
+        $ok = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 13:00', $utc));
+        $this->storage->start($ok, 'web-1:42');
+        $this->storage->finish($ok, new Outcome(true, 0, 'imported 12 rows'));
+        $failed = $this->storage->enqueue('command:app:import --source=erp', 'default', Trigger::Schedule, new \DateTimeImmutable('2026-11-28 14:00', $utc));
+        $this->storage->start($failed, 'web-1:42');
+        $this->storage->attachStarted($failed, 'fluxx:run:0e2662e5');
+        $this->storage->finish($failed, new Outcome(false, 1, 'secret output never shown', 'App\Erp\TimeoutException', 'The ERP did not answer within 240 s'));
+        $board = self::getContainer()->get(Board::class);
+        $router = self::getContainer()->get('router');
+        \assert($board instanceof Board && $router instanceof UrlGeneratorInterface);
+        $context = AgentToolContext::for(baseUrl: 'https://app.example.com');
+        $now = new \DateTimeImmutable('2026-11-28 14:06:00', $utc);
+
+        $jobs = new ListJobsTool($board, $router);
+        $listed = $jobs->call(AgentToolArguments::of(['attention_only' => true], $jobs->definition()->input, $now), $context)->text;
+        self::assertMatchesRegularExpression('/jobs match out of \d+, those needing attention first\./', $listed);
+        self::assertStringContainsString('`headway:job:command:app:import --source=erp`', $listed);
+        self::assertStringContainsString('| failed | `headway:execution:'.$failed.'` | The ERP did not answer within 240 s |', $listed);
+
+        $executions = new ListExecutionsTool($this->storage, $router);
+        $listed = $executions->call(AgentToolArguments::of(['job' => 'headway:job:command:app:import --source=erp'], $executions->definition()->input, $now), $context)->text;
+        self::assertStringContainsString('2 executions shown out of 2 matching in the last 24h, newest first.', $listed);
+        self::assertStringContainsString('| failed | schedule |', $listed);
+        self::assertStringContainsString('| 1 | `fluxx:run:0e2662e5` | App\\\\Erp\\\\TimeoutException: The ERP did not answer within 240 s |', $listed);
+        self::assertStringNotContainsString('secret output', $listed);
+        self::assertStringContainsString('1 executions shown out of 1', $executions->call(AgentToolArguments::of(['execution' => 'headway:execution:'.$failed], $executions->definition()->input, $now), $context)->text);
+
+        $this->expectException(AgentToolFailure::class);
+        $executions->call(AgentToolArguments::of(['execution' => 'nope'], $executions->definition()->input, $now), $context);
     }
 
     private function page(string $url): string
