@@ -8,6 +8,14 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Agent tools
+- With switchyard-kit 1.10, the suite's MCP server offers coding agents two Headway tools, read-only and limited to
+  what the dashboard shows: `headway_list_jobs` (each job's schedule, where it was declared, its next run, whether it
+  is paused, its last finished execution and how many failed in a row, those needing attention first) and
+  `headway_list_executions` (the runs, filtered by job, status or window, or one by its reference, with the trigger,
+  duration, exit code, error and what each one started). They never return a command's output. They come with the
+  dashboard; nothing to configure.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added
