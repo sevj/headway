@@ -8,6 +8,13 @@ of `README.md` for the definition of the public API.
 
 ## [Unreleased]
 
+### Added
+- Headway gives a **Scheduled jobs** section to the suite's digests (Flagman), through switchyard-contracts'
+  `Digest\DigestSectionProviderInterface`: the executions scheduled during the period by outcome (succeeded, failed,
+  missed, too long, skipped for an overlap), and the latest that failed, were missed or ran too long with the reason
+  and a link to each. A period without execution is left out of the digest. It is registered when
+  switchyard-contracts 1.8 is installed.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

@@ -344,3 +344,19 @@ alert:
     attribute:
         job: job
     create: Créer une alerte…
+
+digest:
+    jobs: Tâches planifiées
+    jobs_description: Les exécutions de la période par résultat, et celles en échec, manquées ou trop longues.
+    succeeded: Réussies
+    failed: En échec
+    missed: Manquées
+    too_long: Trop longues
+    skipped_overlap: Sautées, chevauchement
+    all: Toutes les exécutions
+    more: '%count% exécutions de plus à regarder'
+    col:
+        job: Tâche
+        status: Statut
+        scheduled: Prévue
+        why: Pourquoi

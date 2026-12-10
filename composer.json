@@ -13,7 +13,7 @@
         "php": "^8.4",
         "doctrine/dbal": "^4.2",
         "dragonmantank/cron-expression": "^3.4",
-        "sevj/switchyard-contracts": "^1.7",
+        "sevj/switchyard-contracts": "dev-feature/digest as 1.8.0",
         "sevj/switchyard-kit": "^1.9",
         "sevj/switchyard-ui": "^1.8",
         "symfony/clock": "^7.4 || ^8.0",
