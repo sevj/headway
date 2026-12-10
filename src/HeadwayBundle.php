@@ -27,6 +27,7 @@ use Headway\Dashboard\Mcp\ListExecutionsTool;
 use Headway\Dashboard\Mcp\ListJobsTool;
 use Headway\Dashboard\Suite\HeadwayActivity;
 use Headway\Dashboard\Suite\HeadwayAlertTypes;
+use Headway\Dashboard\Suite\HeadwayDigestSections;
 use Headway\Dashboard\Suite\HeadwayHealth;
 use Headway\Dashboard\Suite\HeadwayHealthDetails;
 use Headway\Dashboard\Suite\HeadwayLinks;
@@ -69,6 +70,7 @@ use Headway\Schedule\HeartbeatListener;
 use Headway\Schedule\Planner;
 use Headway\Schedule\SchedulableCommandsPass;
 use Switchyard\Contracts\Correlation\CurrentCauseProviderInterface;
+use Switchyard\Contracts\Digest\DigestSectionProviderInterface;
 use Switchyard\Contracts\Link\CurrentOriginProviderInterface;
 use Switchyard\Contracts\Link\LinkProviderInterface;
 use Switchyard\Contracts\Reference\ObjectReferenceResolverInterface;
@@ -501,6 +503,10 @@ final class HeadwayBundle extends AbstractBundle
             $services->set(HeadwaySummary::class)->args([service(Board::class), service('translator'), service('router')])->tag('switchyard.summary');
             $services->set(HeadwayActivity::class)->args([service(Board::class), service(JobCatalog::class), service('translator'), service('router')])->tag('switchyard.activity');
             $services->set(HeadwaySearch::class)->args([service(Board::class), service(Access::class), service('translator'), service('router')])->tag('switchyard.search');
+        }
+        // Headway's section of the suite's digests (Flagman), with switchyard-contracts 1.8.
+        if (interface_exists(DigestSectionProviderInterface::class)) {
+            $services->set(HeadwayDigestSections::class)->args([service(ExecutionStoreInterface::class), service(JobCatalog::class), service('translator'), service('router')])->tag('switchyard.digest_section_provider');
         }
         // Headway's block of the suite's general page, where its health page went.
         if (interface_exists(ProductHealthDetailsProviderInterface::class)) {

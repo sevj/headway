@@ -344,3 +344,19 @@ alert:
     attribute:
         job: job
     create: Create an alert…
+
+digest:
+    jobs: Scheduled jobs
+    jobs_description: The executions of the period by outcome, and those that failed, were missed or ran too long.
+    succeeded: Succeeded
+    failed: Failed
+    missed: Missed
+    too_long: Too long
+    skipped_overlap: Skipped, overlap
+    all: All executions
+    more: '%count% more executions to look at'
+    col:
+        job: Job
+        status: Status
+        scheduled: Scheduled
+        why: Why
